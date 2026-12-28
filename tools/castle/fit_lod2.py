@@ -70,6 +70,9 @@ def roof_at(e, n):
 AREA = bool(S.get('area') or L2.get('area'))
 TINTS = [(1.0, .97, .9), (1.0, 1.0, .97), (1.0, .88, .7), (.98, .87, .8), (.9, .9, .87), (1.0, .94, .76), (.95, .93, .88)]
 SHUTTERS = [(.22, .3, .2), (.35, .13, .1), (.28, .18, .11), (.25, .3, .36), (.85, .82, .74)]     # green, red, brown, blue-grey, white
+if S.get('walls') == 'wood':                                          # chalets: sun-burnt to silvery larch, one or two whitewashed
+    TINTS = [(.50, .31, .19), (.36, .22, .14), (.60, .40, .25), (.46, .37, .30), (.30, .20, .14), (.66, .47, .30), (.92, .88, .80)]
+    SHUTTERS = [(.42, .10, .07), (.16, .27, .17), (.62, .44, .28), (.80, .76, .68)]
 import zlib
 bhash = lambda uid: zlib.crc32(str(uid).encode())
 nw = 0
@@ -217,7 +220,7 @@ for p in parts:
                 if h is None: continue
                 hn = roof_at(px + nx * 1.0, py + ny * 1.0); g = samp(dtm, px + nx * .8, py + ny * .8)
                 cols.append((u, h, max(LAKE, g, hn if hn is not None else -1e9) + (4.0 if g < LAKE + .6 else 0.0)))
-            if not cols: continue
+            if not cols or S.get('roof') == 'model': continue                 # a ruin has no windows left
             low = max(c[2] for c in cols)                                     # one floor line along the whole wall
             if AREA:
                 mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2

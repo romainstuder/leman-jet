@@ -21,7 +21,7 @@ def mat(name, img=None, rough=.85, color=(.8, .78, .72)):
             nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(tn.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], b.inputs['Normal'])
     return m
 ROOF = mat('castle_roofs', PHOTO, .8)
-WALL = mat('castle_wall', os.path.join(TEX, 'plaster.png' if D.get('walls') == 'plaster' else 'stone.png'), .9)   # site.json "walls"
+WALL = mat('castle_wall', os.path.join(TEX, {'plaster': 'plaster.png', 'wood': 'planks.png'}.get(D.get('walls'), 'stone.png')), .9)   # site.json "walls"
 
 x, z, y = np.array(D['x']), np.array(D['z']), np.array(D['y']); bx, by = x, -z            # Blender: x east, y north
 uv = np.array(D['uv'])
@@ -45,7 +45,7 @@ for i, col in enumerate(D.get('colours', [])): me.materials.append(mat(f'castle_
 if 'frame' in D: me.materials.append(mat('castle_frame', None, .8, (.62, .6, .54) if D.get('walls') == 'plaster' and not D.get('tints') else (.7, .68, .62)))   # stone surrounds, quoins
 TINTED = set()
 for i, t in enumerate(D.get('tints', [])):                             # a village: the render in each house's colour
-    m = mat(f'castle_wall_{i}', os.path.join(TEX, 'plaster.png'), .9); me.materials.append(m); TINTED.add(len(me.materials) - 1)   # tinted below, in the glb
+    m = mat(f'castle_wall_{i}', os.path.join(TEX, 'planks.png' if D.get('walls') == 'wood' else 'plaster.png'), .9); me.materials.append(m); TINTED.add(len(me.materials) - 1)   # tinted below, in the glb
 for i, c in enumerate(D.get('shutters', [])): me.materials.append(mat(f'castle_shutter_{i}', None, .7, tuple(c)))
 SIGNM = {}
 for i, sg in enumerate(D.get('sign_geo', [])):                        # painted signboards: their lettering, both sides

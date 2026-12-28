@@ -46,6 +46,7 @@ def main():
     ap.add_argument('area'); ap.add_argument('--bbox', help='lon0,lat0,lon1,lat1'); ap.add_argument('--near'); ap.add_argument('--size', type=float, default=3000)
     ap.add_argument('--res', type=float, default=0.5, help='metres per pixel in the game (default 0.5)')
     ap.add_argument('--tile', type=int, default=1024, help='pixels per tile side (default 1024)')
+    ap.add_argument('--ring', action='store_true', help='add tiles round an area already fetched (coarser is fine: --tile 512 --res 1 joins 0.5 m tiles of 1024 px)')
     ap.add_argument('--out', default='data')
     a = ap.parse_args()
     if a.bbox: lo0, la0, lo1, la1 = map(float, a.bbox.split(','))
@@ -73,18 +74,23 @@ def main():
         if ra < rb and ca < cb: mos[ra:rb, ca:cb] = img[ra - r0:rb - r0, ca - c0:cb - c0]
         print(f'  sheet {key} ({yr})', flush=True)
     od = os.path.join(a.out, f'ortho_{a.area}'); os.makedirs(od, exist_ok=True); tiles = []
+    man = os.path.join(a.out, 'ortho.json'); M = json.load(open(man)) if os.path.exists(man) else {}
+    if a.ring:
+        if M[a.area]['size'] != T: sys.exit(f"tiles must be {M[a.area]['size']:g} m wide like the area's own")
+        tiles = [list(t) for t in M[a.area]['tiles']]; near = sorted(map(tuple, M[a.area].get('fine') or tiles)); M[a.area]['fine'] = [list(t) for t in near]
+    have = {tuple(t) for t in tiles}
     for i in range(i0, i1):
         for j in range(j0, j1):
+            if (i, j) in have: continue
             # every output pixel: game metres -> lon/lat -> LV95 -> mosaic pixel
             u = (np.arange(a.tile) + .5) * a.res; X, Z = np.meshgrid(i * T + u, j * T + u)
             E, N = TO_LV95.transform(LON0 + X / KX, LAT0 - Z / KZ)
             mx = ((E - e0) / src_res - .5).astype(np.float32); my = ((n1 - N) / src_res - .5).astype(np.float32)
             t = cv2.remap(mos, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
-            if t.max() == 0: continue
+            if (t.max(2) == 0).mean() > (.02 if a.ring else .999): continue        # nothing there, or half of it beyond the border
             cv2.imwrite(os.path.join(od, f'{i}_{j}.jpg'), cv2.cvtColor(t, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 80])
             tiles.append([i, j])
-    man = os.path.join(a.out, 'ortho.json'); M = json.load(open(man)) if os.path.exists(man) else {}
-    M[a.area] = dict(size=T, dir=f'data/ortho_{a.area}', tiles=tiles, source='SWISSIMAGE 10 cm © swisstopo')
+    M[a.area] = dict(size=T, dir=f'data/ortho_{a.area}', tiles=tiles, **({'fine': M[a.area]['fine']} if a.ring else {}), source='SWISSIMAGE 10 cm © swisstopo')
     json.dump(M, open(man, 'w'), indent=1)
     mb = sum(os.path.getsize(os.path.join(od, f)) for f in os.listdir(od)) / 1e6
     print(f'{len(tiles)} tiles, {mb:.1f} MB -> {od}; {man} updated')

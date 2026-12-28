@@ -32,5 +32,27 @@
   "lat": 46.583505,
   "r": 296,
   "area": true
+ },
+ {
+  "name": "Hameau de Tanay",
+  "slug": "tanay_hamlet",
+  "lon": 6.831894,
+  "lat": 46.344815,
+  "r": 271,
+  "area": true
+ },
+ {
+  "name": "château de Valère",
+  "slug": "valere",
+  "lon": 7.36428,
+  "lat": 46.233765,
+  "r": 104
+ },
+ {
+  "name": "Château de Tourbillon",
+  "slug": "tourbillon",
+  "lon": 7.366877,
+  "lat": 46.236442,
+  "r": 59
  }
 ]

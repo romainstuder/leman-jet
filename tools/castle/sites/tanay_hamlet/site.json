@@ -1,0 +1,23 @@
+{
+ "name": "Hameau de Tanay",
+ "slug": "tanay_hamlet",
+ "size": 960.0,
+ "radius": 430.0,
+ "walls": "wood",
+ "area": true,
+ "flag": "none",
+ "roof": "lod2",
+ "core": 25.0,
+ "lon": 6.8322,
+ "lat": 46.3455,
+ "centre": [
+  2553313.67,
+  1132860.35
+ ],
+ "box": [
+  2552833.67,
+  1132380.35,
+  2553793.67,
+  1133340.35
+ ]
+}

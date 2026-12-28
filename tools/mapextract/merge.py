@@ -35,7 +35,7 @@ def main():
                 for q in grid.get((i + di, j + dj), ()):
                     if (q[0] - x) ** 2 + (q[1] - z) ** 2 < d * d: return True
         return False
-    out = dict(v=2, sources=[], replace=[], roads=[], rails=[], buildings=[], rivers=[], lakes=[], marsh=[], forests=[], contours=[], names=[], spots=[])
+    out = dict(v=2, sources=[], replace=[], roads=[], rails=[], buildings=[], rivers=[], lakes=[], runways=[], marsh=[], forests=[], contours=[], names=[], spots=[])
     files = sorted(glob.glob(os.path.join(a.inp, '*.geojson')), key=lambda f: not os.path.basename(f).startswith('swisstopo_'))
     def covered(x, z): return any(b[0] <= x <= b[2] and b[1] <= z <= b[3] for b in out['replace'])
     seen_b = {}; seen_n = []
@@ -74,7 +74,8 @@ def main():
                 h = 4 if area < 45 else 7 if area < 120 else 9.5 if area < 260 else 13 if area < 700 else 17
                 out['buildings'].append(dict(p=flat, h=h, **({'n': pr['name']} if pr.get('name') else {})))
             elif k == 'river': out['rivers'].append(dict(p=flat))
-            elif k == 'lake': out['lakes'].append(dict(p=flat))
+            elif k == 'lake': out['lakes'].append(dict(p=flat, **({'y': pr['y']} if 'y' in pr else {})))
+            elif k == 'runway': out['runways'].append(dict(p=flat, w=pr['width']))
             elif k == 'marsh': out['marsh'].append(dict(p=flat))
             elif k in ('forest', 'forest_open'):
                 holes = [[v for c in h for v in P(*c)] for h in geom['coordinates'][1:]] if geom['type'] == 'Polygon' else []

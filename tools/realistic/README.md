@@ -35,3 +35,17 @@ Needs Blender 4.2 or later (`blender` on the PATH, `/Applications/Blender.app`, 
 `rasterio pyproj numpy opencv-python requests shapely pillow`.
 
 Data © swisstopo, open government data (https://www.geo.admin.ch/terms-of-use).
+
+## A town with its airport, real forests, chalets
+
+- `--center lon,lat` puts the middle of the square where you like; `--name` sets the name shown:
+  `make_realistic.py "Sion" --center 7.3430,46.2262 --size 5000 --res 0.6` takes in the town and its airport.
+- `trees.py <area> [--grow 600]` plants every tree of the laser survey where it stands, at its real height
+  (`data/trees_<area>.bin`), in place of the scattered ones.
+- `fetch_ortho.py <area> --bbox ... --tile 512 --res 1 --ring` adds coarser aerial photos round an area, for the mountains.
+- `fetch_swisstopo.py ... --fine` keeps the 10 m relief in the game (cliffs). It also reads lakes, ponds and hard runways;
+  the seaplane lands on both.
+- Chalets: `tools/castle/castle.py "Hameau de Tanay" --slug tanay_hamlet --village --walls wood --lonlat ...`;
+  ruins with bare walls (Tourbillon): `--roof model --core 48`.
+- Terrain: `data/dem_regio_base` (90 m) and `data/dem_regio_leman` (40 m) are real relief for the whole region, under all
+  detailed areas (`fetch_regio.py`); `tools/bake.js` blends neighbouring areas into each other.

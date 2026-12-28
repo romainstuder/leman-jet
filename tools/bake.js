@@ -28,10 +28,13 @@ function tunnelHills(HF,x0,z0,W,H,st,DW,INS){
 // real terrain (swissALTI3D grids written by tools/swisstopo/fetch_swisstopo.py) replaces the modelled heights on land
 const path=require('path'),DEMDIR=path.join(path.dirname(process.argv[2]),'data'),DEMS=[];
 if(fs.existsSync(DEMDIR))for(const f of fs.readdirSync(DEMDIR))if(/^dem_.*\.json$/.test(f)){const m=JSON.parse(fs.readFileSync(path.join(DEMDIR,f)));const b=fs.readFileSync(path.join(DEMDIR,m.file));m.h=new Float32Array(b.buffer,b.byteOffset,m.W*m.H);DEMS.push(m);console.log('real terrain',m.name,m.W+'x'+m.H,'@',m.st,'m')}
-DEMS.sort((a,b)=>a.st-b.st);   // the finest grid that covers a point wins (detailed areas over the coarse regional one)
-function demAt(x,z){for(const m of DEMS){const fx=(x-m.x0)/m.st,fz=(z-m.z0)/m.st;if(fx<0||fz<0||fx>=m.W-1||fz>=m.H-1)continue;const i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,H_=m.h,W_=m.W;
+DEMS.sort((a,b)=>b.st-a.st);   // coarse first: each finer area is laid over what is already there
+// Every real grid covering a point counts: near its edge a grid fades into the one beneath or beside it, and only where no
+// other covers the point into the made-up hills. (It used to fade straight to those, leaving walls where two areas met.)
+function demAt(x,z){let v=0,W=0;for(const m of DEMS){const fx=(x-m.x0)/m.st,fz=(z-m.z0)/m.st;if(fx<0||fz<0||fx>=m.W-1||fz>=m.H-1)continue;const i=Math.floor(fx),j=Math.floor(fz),u=fx-i,q=fz-j,H_=m.h,W_=m.W;
   const a=H_[j*W_+i],b=H_[j*W_+i+1],c=H_[(j+1)*W_+i],d=H_[(j+1)*W_+i+1];if(!(a===a&&b===b&&c===c&&d===d))continue;
-  const e=Math.min(fx,fz,m.W-1-fx,m.H-1-fz)*m.st,w=G.sm(0,700,e);return[a*(1-u)*(1-v)+b*u*(1-v)+c*(1-u)*v+d*u*v,w]}return null}
+  const e=Math.min(fx,fz,m.W-1-fx,m.H-1-fz)*m.st,w=G.sm(0,m.st>10?700:300,e),h=a*(1-u)*(1-q)+b*u*(1-q)+c*(1-u)*q+d*u*q;if(w<=0)continue;
+  const k=w/(w+W*(1-w));v=v*(1-k)+h*k;W=1-(1-W)*(1-w)}return W>0?[v,W]:null}
 function bake(name,x0,z0,W,H,st){
   const t0=Date.now(),inside=new Uint8Array(W*H),sN=new Uint8Array(W*H),sS=new Uint8Array(W*H);
   // lake interior by scanline
@@ -51,7 +54,12 @@ function bake(name,x0,z0,W,H,st){
   // cells inside the lake outline never stand above the water (shoreline seeds have distance 0 and would get land heights)
   for(let k=0;k<W*H;k++)if(inside[k]&&HF[k]>-.3)HF[k]=-.3;
   const DW=new Float32Array(W*H);
-  let WET=0;if(DEMS.length)for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=j*W+i;if(inside[k])continue;const r=demAt(x0+i*st,z0+j*st);if(!r)continue;DW[k]=r[1];const wet=r[0]<.6;if(wet)WET++;HF[k]=wet&&r[1]>.5?Math.min(-.3,r[0]-.3):HF[k]*(1-r[1])+Math.max(.4,r[0])*r[1]}
+  let WET=0;if(DEMS.length)for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=j*W+i;if(inside[k])continue;const r=demAt(x0+i*st,z0+j*st);if(!r)continue;DW[k]=r[1];const near=Math.min(hasN?DN[k]*st:1e7,hasS?DS[k]*st:1e7)<700,wet=near&&r[0]<.6;if(!near&&r[0]<.6)r[0]=.6;   // land lower than the lake far from its shore (below Geneva, the Jura's west foot) stays dry
+    if(wet)WET++;HF[k]=wet&&r[1]>.5?Math.min(-.3,r[0]-.3):HF[k]*(1-r[1])+Math.max(.4,r[0])*r[1]}
+  // the surveyed Rhône (lake to Brig) keeps a bed under its water level, whatever the grid
+  {const R=G.RHONE;for(let q=0;q+1<R.n;q++){if(R.H[q]>30||R.H[q+1]>30)continue;const ax=R.X[q],az=R.Z[q],ex=R.X[q+1]-ax,ez=R.Z[q+1]-az,l2=ex*ex+ez*ez||1,rad=st>25?74:34,dy=st>25?.4:2;
+    for(let j=Math.max(0,Math.floor((Math.min(az,az+ez)-rad-z0)/st));j<=Math.min(H-1,Math.ceil((Math.max(az,az+ez)+rad-z0)/st));j++)for(let i=Math.max(0,Math.floor((Math.min(ax,ax+ex)-rad-x0)/st));i<=Math.min(W-1,Math.ceil((Math.max(ax,ax+ex)+rad-x0)/st));i++){
+      const x=x0+i*st,z=z0+j*st;let t=((x-ax)*ex+(z-az)*ez)/l2;t=t<0?0:t>1?1:t;if(Math.hypot(x-ax-ex*t,z-az-ez*t)<rad){const y=R.Y[q]+(R.Y[q+1]-R.Y[q])*t-dy;if(HF[j*W+i]>y)HF[j*W+i]=y}}}}
   tunnelHills(HF,x0,z0,W,H,st,DW,inside);
   for(let k=0;k<W*H;k++){const h=HF[k];if(h<mn)mn=h;if(h>mx)mx=h;out[k]=Math.max(0,Math.min(65535,Math.round((h+400)*8)))}
   // row-delta encode, then gzip
@@ -67,7 +75,7 @@ RX0=-60000-Math.ceil((-60000-RX0)/90)*90;RZ0=-45000-Math.ceil((-45000-RZ0)/90)*9
 const lo=bake('hmap_region',RX0,RZ0,Math.ceil((RX1-RX0)/90)+1,Math.ceil((RZ1-RZ0)/90)+1,90);
 // a 25 m patch for every detailed area (10 m grid) that lies outside the lake grid, so far-away towns get real relief too
 const extra=[];
-for(const m of DEMS){if(m.st>25)continue;const X1=m.x0+(m.W-1)*m.st,Z1=m.z0+(m.H-1)*m.st;
+for(const m of DEMS){if(m.fine){const x0=Math.ceil(m.x0/10)*10,z0=Math.ceil(m.z0/10)*10;extra.push(bake('hmap_'+m.name,x0,z0,Math.floor((m.x0+(m.W-1)*m.st-x0)/10),Math.floor((m.z0+(m.H-1)*m.st-z0)/10),10));continue}if(m.st>25)continue;const X1=m.x0+(m.W-1)*m.st,Z1=m.z0+(m.H-1)*m.st;
   const inLake=m.x0>=hi.x0&&X1<=hi.x0+(hi.W-1)*hi.st&&m.z0>=hi.z0&&Z1<=hi.z0+(hi.H-1)*hi.st;if(inLake)continue;
   const x0=Math.floor(m.x0/25)*25,z0=Math.floor(m.z0/25)*25;extra.push(bake('hmap_'+m.name,x0,z0,Math.ceil((X1-x0)/25)+1,Math.ceil((Z1-z0)/25)+1,25))}
 fs.writeFileSync(`${OUT}/hmap.json`,JSON.stringify({enc:'u16 (h+400)*8, row-delta, gzip',maps:[hi,lo,...extra]}));

@@ -14,7 +14,7 @@ Drawn: lake, forests, rivers, buildings (named landmarks darker), roads by class
 tunnels, railways, the national border, the boxes covered by official swisstopo data, place names, a legend,
 a scale bar and the sources. Coordinates are game metres: x east, z south of 6.55 E / 46.40 N.
 """
-import argparse, json, math, os, sys, unicodedata
+import argparse, gzip, json, math, os, sys, unicodedata
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -70,6 +70,11 @@ def find_place(name, feat):
     except Exception as e:
         sys.exit(f'place "{name}" not found in the map names, and the gazetteer lookup failed ({e})')
 
+def load_json(path):
+    """Read plain or gzipped JSON, like the game does (features.json is shipped gzipped under its plain name)."""
+    with open(path, 'rb') as f: b = f.read()
+    return json.loads(gzip.decompress(b) if b[:2] == b'\x1f\x8b' else b)
+
 def pts(flat): return list(zip(flat[0::2], flat[1::2]))
 
 def main():
@@ -84,10 +89,11 @@ def main():
     ap.add_argument('--max-px', type=int, default=4000, help='longest side in pixels when --mpp is not given (default 4000)')
     ap.add_argument('--no-labels', action='store_true'); ap.add_argument('--no-legend', action='store_true')
     a = ap.parse_args()
+    if a.near: a.near = a.near.strip(' "\'“”„«»‘’')            # typographic quotes pasted into a shell are not removed by it
 
     if not os.path.exists(a.features): sys.exit(f'{a.features} not found: run tools/mapextract/merge.py first')
-    F = json.load(open(a.features))
-    G = json.load(open(a.geo)) if os.path.exists(a.geo) else {}
+    F = load_json(a.features)
+    G = load_json(a.geo) if os.path.exists(a.geo) else {}
 
     # ---- area in game metres
     if a.bbox:
@@ -138,6 +144,11 @@ def main():
         from PIL import ImageChops
         riv = ImageChops.subtract(riv, wet)
     img.paste(Image.new('RGB', img.size, C['river']), (0, 0), riv); d = ImageDraw.Draw(img)
+    # ---- inland lakes and ponds
+    for l in F.get('lakes', []):
+        if not inside(l['p'], 0): continue
+        d.polygon([T(x, z) for x, z in pts(l['p'])], fill=C['lake'], outline=C['lake_edge'], width=px(2))
+        counts['lakes'] = counts.get('lakes', 0) + 1
     # ---- buildings
     edge = mpp < 2.5
     for b in F.get('buildings', []):

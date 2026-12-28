@@ -23,7 +23,7 @@ sys.path.insert(0, HERE)
 import gdb3d
 
 S = site(); B = json.load(open('box.json'))
-MODE = S.get('roof', 'auto')                                         # auto, lod2 (always) or planes (never)
+MODE = S.get('roof', 'auto')          # auto, lod2 (always), planes (never) or model (a ruin: see below)
 if MODE == 'planes':
     if os.path.exists('lod2.json'): os.remove('lod2.json')
     print('site.json "roof": "planes" - survey fit only'); sys.exit(0)
@@ -101,7 +101,8 @@ for uid, b in bld.items():
     if not b['roofs']: continue
     fp = footprint(b)
     if fp.is_empty or fp.area < 6: continue
-    if fp.intersection(dsm_outline).area >= .4 * fp.area: take.append((uid, b, fp))
+    # "model": bare walls with no roof (Tourbillon) are filtered out of the survey, so every building within `core` metres counts
+    if fp.distance(Point(*S['centre'])) <= S['core'] if MODE == 'model' else fp.intersection(dsm_outline).area >= .4 * fp.area: take.append((uid, b, fp))
 if not take:
     print('swissBUILDINGS3D: no building on the castle outline - survey fit only')
     if os.path.exists('lod2.json'): os.remove('lod2.json')
@@ -109,7 +110,7 @@ if not take:
 u = unary_union([fp for *_, fp in take]).buffer(.15).buffer(-.15)            # neighbouring parts meet: one outline
 u = unary_union([g for g in (u.geoms if hasattr(u, 'geoms') else [u]) if g.area > 6])
 cover = u.intersection(dsm_outline).area / dsm_outline.area
-if cover < .75 and MODE != 'lod2':
+if cover < .75 and MODE not in ('lod2', 'model'):
     # the model misses part of the castle (at Aigle, the main wings' roofs): the survey fit is the better of the two
     print(f'swissBUILDINGS3D covers only {cover:.0%} of the surveyed castle - survey fit (force it: --roof lod2)')
     if os.path.exists('lod2.json'): os.remove('lod2.json')

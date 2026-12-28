@@ -5,6 +5,7 @@ its real roof seen from the air, facades with relief and shine, and people walki
 
   uv run python tools/realistic/make_realistic.py "Delémont"
   uv run python tools/realistic/make_realistic.py "Vevey" --size 2000
+  uv run python tools/realistic/make_realistic.py "Sion" --center 7.3430,46.2262 --size 5000   # the town and its airport in one square
   uv run python tools/realistic/make_realistic.py "Ecublens" --size 3000 --slug dorigny      # reuse an area already fetched
 
 Run from the repository root. Steps (each is skipped if its output already exists, unless --force):
@@ -115,20 +116,26 @@ def main():
     ap.add_argument('place'); ap.add_argument('--size', type=float, default=2500, help='side of the square in metres (default 2500)')
     ap.add_argument('--slug', help='area name (default: from the place); reuses data/dem_<slug> and maps/extracted/swisstopo_<slug>')
     ap.add_argument('--res', type=float, help='aerial photo metres per pixel (default 0.5, or 0.75 above 3 km)')
+    ap.add_argument('--center', help='lon,lat of the middle of the square (default: the place itself), e.g. to take in a town and its airport')
+    ap.add_argument('--name', help='name shown in the game (default: from the place)')
     ap.add_argument('--force', action='store_true', help='redo every step'); a = ap.parse_args()
     import fetch_swisstopo as FS
     r = FS.find_place(a.place); lon, lat = TO_LL.transform(r['y'], r['x'])
     bold = re.search(r'<b>(.*?)</b>', r['label'], re.S); name = (bold.group(1) if bold else a.place).split('(')[0].split('|')[0].strip()
-    key = a.slug or slug(name); cx, cz = P(lon, lat); half = a.size / 2
+    name = a.name or name; key = a.slug or slug(name); half = a.size / 2
+    if a.center: lon, lat = map(float, a.center.split(','))
+    cx, cz = P(lon, lat)
 
     # 1. official data around the place (a bigger square, so roads and terrain carry on beyond the realistic part)
     gjf = f'maps/extracted/swisstopo_{key}.geojson'
     if a.force or not os.path.exists(gjf):
-        run(sys.executable, os.path.join(SWT, 'fetch_swisstopo.py'), key, '--near', a.place, '--size', str(int(max(4000, a.size + 1500))))
+        S = int(max(4000, a.size + 1500)); e, n = TO_LV.transform(lon, lat)
+        area = ['--bbox', f'{e - S / 2:.0f},{n - S / 2:.0f},{e + S / 2:.0f},{n + S / 2:.0f}'] if a.center else ['--near', a.place, '--size', str(S)]
+        run(sys.executable, os.path.join(SWT, 'fetch_swisstopo.py'), key, *area)
     gj = json.load(open(gjf))
     # centre on the town's own label when the map has one
     fold = lambda t: unicodedata.normalize('NFKD', t).encode('ascii', 'ignore').decode().lower().strip()
-    for f in gj['features']:
+    for f in gj['features'] if not a.center else []:
         p = f['properties']
         if p['kind'] == 'name' and p.get('major') and any(fold(n) == fold(name) for n in (p.get('name') or '').split('|')):
             lon, lat = f['geometry']['coordinates'][:2]; cx, cz = P(lon, lat); break

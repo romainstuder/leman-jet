@@ -64,6 +64,12 @@ def locate(name):
             label = re.sub('<[^>]+>', '', a['label']); seen.append(label)
             if a.get('objectclass') == 'TLM_NUTZUNGSAREAL' and label.startswith('Historisches Areal') and town.split()[0][:4] in slugify(label):
                 return a['lon'], a['lat'], label
+    # some castles are only named as the hill they stand on or as a church (Valère, Tourbillon): the name must match exactly
+    for a in search(town):
+        label = re.sub('<[^>]+>', '', a['label']); seen.append(label)
+        m = re.match(r'<i>(Huegel|Sakrales Gebaeude|Historisches Areal)</i>\s*<b>(.*?)</b>', a['label'])
+        if m and slugify(m.group(2)).replace('_', ' ') == town:
+            return a['lon'], a['lat'], label
     raise SystemExit(f'could not find "{name}" as a historic site; give --lonlat lon,lat (seen: {", ".join(seen[:6])})')
 
 
@@ -104,8 +110,8 @@ def main():
     ap.add_argument('--radius', type=float, help='the castle lies within this many metres of its point (default 80)')
     ap.add_argument('--core', type=float, help='its buildings reach within this many metres of the point (default 25)')
     ap.add_argument('--flag', help='flag on the keep: swiss, vaud, fribourg, valais, geneva, ticino, solothurn, zug or none (default: the canton\'s, from the place search; else swiss)')
-    ap.add_argument('--walls', help='stone (default) or plaster: walls rendered in lime, as at Gruyères')
-    ap.add_argument('--roof', help="auto (default: swisstopo's building model if it covers the castle, else fitted to the survey), lod2 or planes")
+    ap.add_argument('--walls', help='stone (default), plaster (walls rendered in lime, as at Gruyères) or wood (chalets, as at Tanay)')
+    ap.add_argument('--roof', help="auto (default: swisstopo's building model if it covers the castle, else fitted to the survey), lod2, planes, or model (ruins: every building of the model within --core metres of the point)")
     ap.add_argument('--replaces', help='hand-built model the game should hide: chillon or blonay')
     ap.add_argument('--photos', action='store_true', help='also fetch openly licensed photos (Wikimedia Commons, Mapillary)')
     ap.add_argument('--refetch', action='store_true', help='download the survey again even if it is in the build folder')

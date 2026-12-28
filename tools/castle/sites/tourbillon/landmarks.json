@@ -1,0 +1,18 @@
+{
+ "_about": "Tops that are easy to recognise on photos of the castle, in Swiss coordinates (LV95, metres) and height above sea level, from the survey (towers.py). Round towers and square towers are numbered from south to north.",
+ "round_1": [
+  2594483.57,
+  1120543.41,
+  662.34
+ ],
+ "turret_1": [
+  2594465.82,
+  1120539.66,
+  663.89
+ ],
+ "turret_2": [
+  2594486.32,
+  1120635.41,
+  592.22
+ ]
+}

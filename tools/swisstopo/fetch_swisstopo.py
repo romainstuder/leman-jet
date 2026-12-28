@@ -96,6 +96,17 @@ def dem_at(D, E, N):
     m = D['mos']; return m[j, i] * (1 - u) * (1 - v) + m[j, i + 1] * u * (1 - v) + m[j + 1, i] * (1 - u) * v + m[j + 1, i + 1] * u * v
 
 # ------------------------------------------------------------------------------------------------ landscape model
+def carve(polys, D, name):
+    """Lower the ground grid inside water outlines (LV95): to a given height, or 2.5 m below what is there."""
+    import shapely
+    m = json.load(open(f'data/dem_{name}.json')); fn = f'data/dem_{name}.bin'; h = np.fromfile(fn, np.float32).reshape(m['H'], m['W'])
+    X, Z = np.meshgrid(m['x0'] + np.arange(m['W']) * m['st'], m['z0'] + np.arange(m['H']) * m['st'])
+    E, N = WGS2LV.transform(*ungame(X, Z)); src = h.copy(); n = 0
+    for p, y in polys:
+        k = shapely.contains_xy(p, E, N); n += int(k.sum())
+        h[k] = np.minimum(h[k], y) if y is not None else src[k] - 2.5
+    h.astype(np.float32).tofile(fn); print(f'water beds: {len(polys)} outlines, {n} grid points lowered', flush=True)
+
 ROADS = {  # TLM_STRASSE OBJEKTART -> width class (10 m, 8 m, 6 m, 4 m, 3 m roads; 2 m and 1 m ways are paths)
     8: 'road10', 9: 'road8', 10: 'road6', 11: 'road4', 12: 'road3', 20: 'road4', 6: 'road4', 15: 'path', 16: 'path'}
 FOREST = {12: 'forest', 11: 'forest_open', 14: 'forest_open'}
@@ -150,6 +161,31 @@ def fetch_tlm(bbox, name, D):
             p = p.simplify(4)
             if p.area < 800: continue
             feats.append(dict(type='Feature', geometry=dict(type='Polygon', coordinates=[[ll(c) for c in p.exterior.coords]] + [[ll(c) for c in h.coords] for h in p.interiors if h.length > 60]), properties=dict(kind=k)))
+    # standing water (lakes, ponds, gravel pits) with its own level, and broad rivers: the ground grid is lowered under them,
+    # so the game's water surface has a bed below it. Lake Geneva has its own shoreline in the game and is left out.
+    from shapely.geometry import box as Box
+    frame = Box(*bbox); bed = []
+    for g, a in read('TLM_BODENBEDECKUNG', ['OBJEKTART']):
+        o = int(a['OBJEKTART'])
+        if o not in (5, 10): continue
+        for p in (g.geoms if g.geom_type == 'MultiPolygon' else [g]):
+            if p.area < 600: continue
+            if o == 10:
+                y = sorted(c[2] for c in p.exterior.coords)[len(p.exterior.coords) // 2]
+                if abs(y - LAKE) < 2 or not p.intersects(frame): continue
+                bed.append((p, y - LAKE - 3)); q = p.simplify(1.)
+                feats.append(dict(type='Feature', geometry=dict(type='Polygon', coordinates=[[ll(c) for c in q.exterior.coords]] + [[ll(c) for c in h.coords] for h in q.interiors]), properties=dict(kind='lake', y=round(y - LAKE, 2))))
+            else:
+                q = p.buffer(0).intersection(frame)
+                if not q.is_empty: bed.append((q, None))
+    if bed: carve(bed, D, name)
+    # hard runways: centre line and width
+    for g, a in read('TLM_VERKEHRSBAUTE_PLY', ['OBJEKTART']):
+        if int(a['OBJEKTART']) != 3 or g.area < 15000: continue
+        c = list(g.minimum_rotated_rectangle.exterior.coords)[:4]; d = lambda p, q: math.hypot(p[0] - q[0], p[1] - q[1])
+        if d(c[0], c[1]) > d(c[1], c[2]): c = c[1:] + c[:1]            # now 0-1 and 2-3 are the short ends
+        mid = lambda p, q: ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+        feats.append(dict(type='Feature', geometry=dict(type='LineString', coordinates=[ll(mid(c[0], c[1])), ll(mid(c[2], c[3]))]), properties=dict(kind='runway', width=round(d(c[0], c[1]), 1))))
     for layer, kind in (('TLM_SIEDLUNGSNAME_ZENTRUM', 'place'), ('TLM_FLURNAME', 'name'), ('TLM_NAME_PKT', 'name')):
         for g, a in read(layer, ['NAME', 'OBJEKTART']):
             if not a.get('NAME'): continue
@@ -185,7 +221,7 @@ def find_place(name):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('area', nargs='?', help='a name for the area (default: taken from --near)'); ap.add_argument('--bbox'); ap.add_argument('--near'); ap.add_argument('--size', type=float, default=6000)
-    ap.add_argument('--step', type=float, default=10); ap.add_argument('--skip-tlm', action='store_true')
+    ap.add_argument('--step', type=float, default=10); ap.add_argument('--skip-tlm', action='store_true'); ap.add_argument('--fine', action='store_true', help='keep the 10 m relief in the game (cliffs and gorges; a bigger terrain file)')
     a = ap.parse_args()
     if not a.area:
         if not a.near: sys.exit('give an area name, e.g.  fetch_swisstopo.py riviera  or  --near "Cully"')
@@ -199,6 +235,8 @@ def main():
     else: sys.exit('give --bbox E0,N0,E1,N1 (LV95) or --near "<place>"')
     bbox = tuple(round(v / 1000) * 1000 if i % 2 == 0 and False else v for i, v in enumerate(bbox))
     D = fetch_dem(bbox, a.step, a.area)
+    if a.fine:
+        fn = f'data/dem_{a.area}.json'; m = json.load(open(fn)); m['fine'] = True; json.dump(m, open(fn, 'w'), indent=1)
     if not a.skip_tlm: fetch_tlm(bbox, a.area, D)
 
 if __name__ == '__main__':

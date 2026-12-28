@@ -1,0 +1,21 @@
+{
+ "name": "Château de Tourbillon",
+ "slug": "tourbillon",
+ "core": 48.0,
+ "flag": "valais",
+ "roof": "model",
+ "size": 240.0,
+ "radius": 80.0,
+ "lon": 7.36696,
+ "lat": 46.23644,
+ "centre": [
+  2594470.28,
+  1120558.14
+ ],
+ "box": [
+  2594350.28,
+  1120438.14,
+  2594590.28,
+  1120678.14
+ ]
+}
