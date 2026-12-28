@@ -1,0 +1,36 @@
+[
+ {
+  "name": "Château de Blonay",
+  "lon": 6.89,
+  "lat": 46.46944,
+  "r": 32
+ },
+ {
+  "name": "Château de Chillon",
+  "lon": 6.92745,
+  "lat": 46.41419,
+  "r": 85
+ },
+ {
+  "name": "Château d'Aigle",
+  "slug": "aigle",
+  "lon": 6.976189,
+  "lat": 46.315022,
+  "r": 53
+ },
+ {
+  "name": "Château de Gruyeres",
+  "slug": "gruyeres",
+  "lon": 7.083847,
+  "lat": 46.584785,
+  "r": 57
+ },
+ {
+  "name": "Gruyères",
+  "slug": "gruyeres_village",
+  "lon": 7.082339,
+  "lat": 46.583505,
+  "r": 296,
+  "area": true
+ }
+]

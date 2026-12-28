@@ -1,0 +1,10 @@
+{
+ "_about": "Points that are easy to recognise on photos of Château de Chillon, in Swiss coordinates (LV95, metres) and height above sea level. Tower tops from cones.py, the keep's roof apex from a solved photo (the survey's highest point there is the flagpole).",
+ "tower_south": [2560727.2, 1140423.3, 398.75],
+ "tower_middle": [2560723.4, 1140451.0, 399.1],
+ "tower_north": [2560712.4, 1140477.5, 399.58],
+ "turret_south": [2560719.2, 1140393.3, 392.77],
+ "turret_north": [2560697.7, 1140496.3, 393.87],
+ "keep_apex": [2560701.9, 1140448.0, 412.6],
+ "duc_apex": [2560723.4, 1140408.0, 400.83]
+}

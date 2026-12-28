@@ -1,0 +1,22 @@
+{
+ "name": "Château de Blonay",
+ "slug": "blonay",
+ "flag": "vaud",
+ "size": 240.0,
+ "radius": 80.0,
+ "core": 25.0,
+ "lon": 6.890250205993652,
+ "lat": 46.46931076049805,
+ "centre": [
+  2557878.96,
+  1146590.49
+ ],
+ "box": [
+  2557758.96,
+  1146470.49,
+  2557998.96,
+  1146710.49
+ ],
+ "walls": "plaster",
+ "replaces": "blonay"
+}

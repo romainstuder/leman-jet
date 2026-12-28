@@ -9,3 +9,4 @@ build/
 data/photos_*
 data/real_*_base.glb
 hmap_*.bin.gz
+__pycache__/

@@ -1,0 +1,42 @@
+{
+ "name": "Gruyères",
+ "slug": "gruyeres_village",
+ "lon": 7.0817,
+ "lat": 46.5839,
+ "area": true,
+ "size": 640.0,
+ "radius": 260.0,
+ "core": 25.0,
+ "flag": "none",
+ "walls": "plaster",
+ "roof": "lod2",
+ "replaces": "gruyeres",
+ "signs": [
+  {
+   "text": "HR Giger Museum",
+   "address": "Rue du Château 2, 1663 Gruyères",
+   "lv": [
+    2572695.81,
+    1159260.85
+   ]
+  },
+  {
+   "text": "HR Giger Bar",
+   "address": "Rue du Château 3, 1663 Gruyères",
+   "lv": [
+    2572682.57,
+    1159298.65
+   ]
+  }
+ ],
+ "centre": [
+  2572641.94,
+  1159243.65
+ ],
+ "box": [
+  2572321.94,
+  1158923.65,
+  2572961.94,
+  1159563.65
+ ]
+}

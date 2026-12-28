@@ -1,0 +1,43 @@
+{
+ "name": "Château de Chillon",
+ "slug": "chillon",
+ "lon": 6.92745,
+ "lat": 46.41419,
+ "half": [
+  110,
+  90
+ ],
+ "size": 220,
+ "radius": 80,
+ "core": 25,
+ "flag": "vaud",
+ "replaces": "chillon",
+ "bridges": [
+  {
+   "note": "the covered wooden bridge over the moat to the gate, traced from the aerial photo and the survey",
+   "a": [
+    2560733.0,
+    1140418.1
+   ],
+   "b": [
+    2560747.8,
+    1140421.6
+   ],
+   "half": 2.6,
+   "ridge": 382.4,
+   "eave": 380.2,
+   "deck": 377.4
+  }
+ ],
+ "centre": [
+  2560696.15,
+  1140443.77
+ ],
+ "box": [
+  2560586.15,
+  1140353.77,
+  2560806.15,
+  1140533.77
+ ],
+ "roof": "planes"
+}
