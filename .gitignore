@@ -1,0 +1,11 @@
+.DS_Store
+maps/source/
+maps/extracted/*_debug.png
+data/cache/
+.idea/
+.venv/
+.ruff_cache/
+build/
+data/photos_*
+data/real_*_base.glb
+hmap_*.bin.gz

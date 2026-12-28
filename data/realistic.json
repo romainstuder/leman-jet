@@ -1,0 +1,163 @@
+{
+ "delemont": {
+  "name": "Delémont",
+  "glb": "data/real_delemont.glb",
+  "origin": [
+   61266.6,
+   -107135.3
+  ],
+  "box": [
+   60016.6,
+   -108385.3,
+   62516.6,
+   -105885.3
+  ],
+  "ortho": "data/ortho_delemont",
+  "tile": 512.0
+ },
+ "riviera": {
+  "name": "Blonay",
+  "glb": "data/real_riviera.glb",
+  "origin": [
+   26358.4,
+   -7347.1
+  ],
+  "box": [
+   23358.4,
+   -10347.1,
+   29358.4,
+   -4347.1
+  ],
+  "ortho": "data/ortho_riviera",
+  "tile": 768.0
+ },
+ "chillon": {
+  "name": "Château de Chillon",
+  "glb": "data/real_chillon.glb",
+  "origin": [
+   28916.6,
+   -1580.6
+  ],
+  "box": [
+   28884.7,
+   -1638.4,
+   28970.0,
+   -1520.7
+  ],
+  "ortho": "data/ortho_riviera",
+  "tile": 768.0,
+  "landmark": true,
+  "credits": "Château de Chillon walls from photos by Pmau (CC BY-SA 4.0, Wikimedia Commons); Benjamin Gimmel BenHur (CC BY-SA 3.0, Wikimedia Commons).",
+  "replaces": "chillon"
+ },
+ "aigle": {
+  "name": "Château d'Aigle",
+  "glb": "data/real_aigle.glb",
+  "origin": [
+   32649.6,
+   9453.4
+  ],
+  "box": [
+   32612.6,
+   9413.0,
+   32679.6,
+   9486.2
+  ],
+  "landmark": true
+ },
+ "blonay": {
+  "name": "Château de Blonay",
+  "glb": "data/real_blonay.glb",
+  "origin": [
+   26051.8,
+   -7734.1
+  ],
+  "box": [
+   26015.2,
+   -7789.2,
+   26088.4,
+   -7708.9
+  ],
+  "landmark": true,
+  "replaces": "blonay"
+ },
+ "gruyeres": {
+  "name": "Château de Gruyeres",
+  "glb": "data/real_gruyeres.glb",
+  "origin": [
+   40903.6,
+   -20545.2
+  ],
+  "box": [
+   40850.9,
+   -20581.7,
+   40934.4,
+   -20514.4
+  ],
+  "landmark": true
+ },
+ "gruyeres_village": {
+  "name": "Gruyères",
+  "glb": "data/real_gruyeres_village.glb",
+  "origin": [
+   40756.8,
+   -20425.6
+  ],
+  "box": [
+   40576.6,
+   -20618.7,
+   40977.8,
+   -20192.8
+  ],
+  "landmark": false,
+  "replaces": "gruyeres"
+ },
+ "grandvaux": {
+  "name": "Grandvaux",
+  "glb": "data/real_grandvaux.glb",
+  "origin": [
+   12750.3,
+   -10431.0
+  ],
+  "box": [
+   10750.3,
+   -12431.0,
+   14750.3,
+   -8431.0
+  ],
+  "ortho": "data/ortho_grandvaux",
+  "tile": 512.0
+ },
+ "chardonne": {
+  "name": "Chardonne",
+  "glb": "data/real_chardonne.glb",
+  "origin": [
+   21255.5,
+   -8531.1
+  ],
+  "box": [
+   19655.5,
+   -10131.1,
+   22855.5,
+   -6931.1
+  ],
+  "ortho": "data/ortho_chardonne",
+  "tile": 512.0
+ },
+ "morges": {
+  "name": "Morges",
+  "glb": "data/real_morges.glb",
+  "origin": [
+   -3939.0,
+   -12150.2
+  ],
+  "box": [
+   -5939.0,
+   -14150.2,
+   -1939.0,
+   -10150.2
+  ],
+  "ortho": "data/ortho_morges",
+  "tile": 512.0
+ }
+}

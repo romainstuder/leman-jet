@@ -1,0 +1,98 @@
+{
+ "delemont": {
+  "name": "Delémont",
+  "center": [
+   7.349825,
+   47.363447
+  ],
+  "walk": [
+   7.350241,
+   47.363733
+  ],
+  "heli": [
+   7.34856,
+   47.362907
+  ],
+  "road": [
+   7.349545,
+   47.363422
+  ],
+  "rh": 0.056,
+  "water": null,
+  "wh": 0,
+  "ph": 0,
+  "t": {
+   "free": "No lake at Delémont",
+   "plane": "Start in the air over Delémont",
+   "car": "Avenue de la Gare, Delémont",
+   "walk": "The centre of Delémont",
+   "heli": "Lift off in Delémont"
+  }
+ },
+ "cully": {
+  "name": "Cully",
+  "center": [
+   6.730563,
+   46.489004
+  ],
+  "walk": [
+   6.730868,
+   46.489173
+  ],
+  "heli": [
+   6.73102,
+   46.489212
+  ],
+  "road": [
+   6.730154,
+   46.489505
+  ],
+  "rh": 2.065,
+  "water": [
+   6.734627,
+   46.4855
+  ],
+  "wh": 0.674,
+  "ph": 0.674,
+  "t": {
+   "free": "Off Cully",
+   "plane": "Take off from the water off Cully",
+   "car": "Route de Lausanne, Cully",
+   "walk": "The centre of Cully",
+   "heli": "Lift off in Cully"
+  }
+ },
+ "morges": {
+  "name": "Morges",
+  "center": [
+   6.498577,
+   46.509265
+  ],
+  "walk": [
+   6.496962,
+   46.509422
+  ],
+  "heli": [
+   6.496861,
+   46.509373
+  ],
+  "road": [
+   6.496217,
+   46.508993
+  ],
+  "rh": -0.098,
+  "water": [
+   6.503048,
+   46.506434
+  ],
+  "wh": 0.827,
+  "ph": 0.827,
+  "t": {
+   "free": "Off Morges",
+   "plane": "Take off from the water off Morges",
+   "car": "Rue des Charpentiers, Morges",
+   "walk": "The centre of Morges",
+   "heli": "Lift off in Morges"
+  }
+ }
+}
