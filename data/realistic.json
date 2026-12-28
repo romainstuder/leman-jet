@@ -159,5 +159,92 @@
   ],
   "ortho": "data/ortho_morges",
   "tile": 512.0
+ },
+ "valere": {
+  "name": "château de Valère",
+  "glb": "data/real_valere.glb",
+  "origin": [
+   62394.4,
+   18469.6
+  ],
+  "box": [
+   62294.8,
+   18422.1,
+   62452.9,
+   18548.6
+  ],
+  "landmark": true
+ },
+ "tourbillon": {
+  "name": "Château de Tourbillon",
+  "glb": "data/real_tourbillon.glb",
+  "origin": [
+   62571.2,
+   18137.6
+  ],
+  "box": [
+   62524.8,
+   18158.0,
+   62620.8,
+   18217.4
+  ],
+  "landmark": true
+ },
+ "sion": {
+  "name": "Sion",
+  "glb": "data/real_sion.glb",
+  "origin": [
+   60743.8,
+   19326.6
+  ],
+  "box": [
+   58243.8,
+   16826.6,
+   63243.8,
+   21826.6
+  ],
+  "ortho": "data/ortho_sion",
+  "tile": 614.4
+ },
+ "tanay": {
+  "name": "Lac de Tanay",
+  "glb": "data/real_tanay.glb",
+  "origin": [
+   21984.2,
+   6004.8
+  ],
+  "box": [
+   20484.2,
+   4504.8,
+   23484.2,
+   7504.8
+  ],
+  "ortho": "data/ortho_tanay",
+  "tile": 512.0,
+  "trees": {
+   "file": "data/trees_tanay.bin",
+   "box": [
+    19884.2,
+    3904.8,
+    24084.2,
+    8104.8
+   ],
+   "n": 110739
+  }
+ },
+ "tanay_hamlet": {
+  "name": "Hameau de Tanay",
+  "glb": "data/real_tanay_hamlet.glb",
+  "origin": [
+   21590.6,
+   6123.0
+  ],
+  "box": [
+   21346.2,
+   6033.4,
+   21839.9,
+   6239.7
+  ],
+  "landmark": false
  }
 }

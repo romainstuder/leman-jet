@@ -94,5 +94,102 @@
    "walk": "The centre of Morges",
    "heli": "Lift off in Morges"
   }
+ },
+ "sion": {
+  "name": "Sion",
+  "center": [
+   7.360605,
+   46.233088
+  ],
+  "walk": [
+   7.360109,
+   46.232256
+  ],
+  "heli": [
+   7.362381,
+   46.233514
+  ],
+  "road": [
+   7.360567,
+   46.233073
+  ],
+  "rh": 2.008,
+  "water": null,
+  "wh": 0,
+  "ph": 0,
+  "t": {
+   "free": "No lake at Sion",
+   "plane": "Start in the air over Sion",
+   "car": "Rue de Lausanne, Sion",
+   "walk": "The centre of Sion",
+   "heli": "Lift off in Sion"
+  }
+ },
+ "sionairport": {
+  "name": "Aéroport de Sion",
+  "center": [
+   7.330551,
+   46.2201
+  ],
+  "walk": [
+   7.330261,
+   46.220744
+  ],
+  "heli": [
+   7.330261,
+   46.220744
+  ],
+  "road": [
+   7.346896,
+   46.223479
+  ],
+  "rh": 1.868,
+  "runway": [
+   7.312423,
+   46.216239
+  ],
+  "rwh": 1.871,
+  "water": null,
+  "wh": 0,
+  "ph": 1.871,
+  "t": {
+   "free": "No lake at the airport",
+   "plane": "Take off from the runway, on wheels",
+   "car": "Route de l'Aéroport, Sion",
+   "walk": "The apron beside the runway",
+   "heli": "Lift off from the apron"
+  },
+  "face": 1.871
+ },
+ "tanay": {
+  "name": "Lac de Tanay",
+  "center": [
+   6.839354,
+   46.345494
+  ],
+  "walk": [
+   6.83206,
+   46.345318
+  ],
+  "heli": [
+   6.831184,
+   46.345276
+  ],
+  "road": [
+   6.848337,
+   46.338203
+  ],
+  "rh": -1.218,
+  "face": 1.606,
+  "water": null,
+  "wh": 0,
+  "ph": 1.606,
+  "t": {
+   "free": "No jet ski on Lac de Tanay",
+   "plane": "Start in the air over Lac de Tanay (you can land on it)",
+   "car": "The mountain road below the lake",
+   "walk": "The meadow at the end of the lake",
+   "heli": "Lift off beside the lake"
+  }
  }
 }
