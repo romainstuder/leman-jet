@@ -2,7 +2,37 @@
 
 A 3D browser game on Lake Geneva: ride a jet ski, drive a supercar on the lakeside roads, fly a seaplane up the Rhône valley and over Gruyères, and go snowshoeing at Les Pléiades in winter.
 
-Open `index.html` through a web server (GitHub Pages works). Opening the file straight from disk won't work, because the page loads `geo.json` with `fetch`.
+The region is a 1:4 model in true proportions: the real shoreline and roads, mountain heights from the Jura to the Valais, and landmarks at their true size. Vehicles cover ground four times faster than their real counterparts, and the speedometer shows model km/h.
+
+Open `index.html` through a web server (GitHub Pages works). Opening the file straight from disk won't work, because the page loads its data with `fetch`:
+
+- `geo.json`: shoreline, roads and the Swiss–French border.
+- `hmap.json`, `hmap_lake.bin`, `hmap_region.bin`: terrain height grids (25 m round the lake, 90 m for the wider region), gzip-compressed 16-bit heights decoded in the browser.
+- `features.json` (optional): official swisstopo roads, railways, buildings, streams, forests and names (`tools/swisstopo`), plus anything read from topographic map pieces (`tools/mapextract`).
+- `data/dem_*.json`, `data/dem_*.bin`: real terrain (swissALTI3D) used when baking the height grids with `tools/bake.js`.
+- `montreux.glb`, `blonay.glb`: the Montreux and Blonay models, built in Blender with ambient occlusion baked in Cycles.
+
+## Montreux
+
+The lakefront and town of Montreux are modelled in Blender from photographs and plans, at true size: the Montreux Palace (1906) with its domed end pavilions, the Grand Hôtel Suisse Majestic (1870), the Eden Palace, the Casino, the cast-iron Marché couvert (1891–92) with a bronze figure on its plinth, and the Gothic church of Saint-Vincent above the old village of Les Planches. Thirteen town and old-town building types are instanced across the slope, and the quays get railings, lamps, palms, flower beds, plane trees and benches. Pick **Montreux** in *Views* to orbit it.
+
+## Blonay and the A9
+
+Blonay sits above Vevey with its castle on a rock spur: the square 12th-century keep, the 15th-century wings, a corner tower, the enclosure with its gate house and the chapel, plus the village's farmhouses and orchards. The road up from Montreux follows the real route through Chailly and Brent, taken from OpenStreetMap.
+
+The A9 motorway from Lausanne-Vennes to Villeneuve and the Rhône plain uses the full OpenStreetMap geometry with its bridge and tunnel tags. Bridges are concrete decks on twin-column piers (the Viaduc de Chillon is about 2 km long), and tunnels have portals, a lit tube and a hill raised over them in the terrain. Pick **Blonay** or **A9** in *Views*, or drive them.
+
+To rebuild `montreux.glb` you need Python 3.13 with `pip install bpy pillow`, then, from `tools/montreux`:
+
+```
+python3 tex.py           # draws the facade, roof and stone textures into tex/
+python3.13 build.py      # models everything into montreux.blend
+python3.13 bake_export.py # bakes AO in Cycles and writes ../../montreux.glb
+python3.13 render.py quay 64  # optional: Cycles preview render
+python3.13 build_blonay.py && python3.13 bake_blonay.py   # Blonay castle and village (writes blonay.glb here)
+```
+
+`tools/bake.js` and `tools/geo_core.js` rebuild the terrain grids (`node tools/bake.js geo.json .`, then rename the `.bin.gz` files to `.bin`).
 
 Runs on WebGPU where the browser supports it, with an automatic WebGL 2 fallback. Uses [three.js](https://threejs.org) r187 from the jsDelivr CDN.
 
@@ -15,4 +45,5 @@ Runs on WebGPU where the browser supports it, with an automatic WebGL 2 fallback
 
 - Shoreline and roads: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database Licence (ODbL).
 - Swiss–French border traced from the Lake Geneva map at mapsgallery.com.
+- Terrain, roads, buildings, streams, forests and names on the Riviera: © swisstopo (swissALTI3D, swissTLM3D), open government data.
 - three.js © three.js authors, MIT licence.

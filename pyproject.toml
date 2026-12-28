@@ -1,0 +1,60 @@
+[project]
+name = "evosite3d"
+version = "0.3"
+requires-python = ">=3.14"
+dependencies = [
+    "numpy>=2.4.3",
+    "opencv-python-headless",
+    "pillow",
+    "pyogrio",
+    "pyproj",
+    "rasterio",
+    "requests",
+    "scipy",
+    "shapely",
+    "triangle"
+]
+
+[tool.uv.sources]
+triangle = { git = "https://github.com/drufat/triangle", rev = "595b43eb6682992a0b1012b9671bf860c0e6ae56" }
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pylint>=3.0.0",
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0",
+    "ruff>=0.17.4",
+    "scipy-stubs>=1.18.1.3",
+    "ty>=0.0.101",
+]
+
+[tool.setuptools.packages.find]
+include = ["lib*"]
+exclude = [
+    "outputs*",
+    "tutorials*",
+    "ncbi_data*",
+    "test_outputs*",
+    "scripts*",
+    "software*",
+    "build*",
+]
+
+[tool.ruff]
+target-version = "py314"
+include = ["*.py", "*.pyi"]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["scripts/tests", "software/tests", "tutorials/tests"]
+
+[tool.ty.environment]
+# Several scripts run standalone and inject `lib/` onto sys.path at runtime to
+# import `api_utils` as a top-level module. ty can't follow that, so add lib/
+# to the static module search path.
+extra-paths = ["lib"]
