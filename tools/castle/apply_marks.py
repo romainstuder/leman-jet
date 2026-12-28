@@ -83,45 +83,8 @@ def solve_h(src, dst):
     return np.linalg.solve(np.array(A, float), np.array(b, float)).tolist()
 
 
-# ---------- one texture per marked wall
-tex = {}
-for wid in sorted({m['wall'] for m in marks}):
-    w = W[wid]; Wm = w['len'] + 2 * SIDE; Hm = w['top'] - w['bot'] + BELOW + ABOVE
-    ppm = min(PPM, 2048 / max(Wm, Hm))
-    cw, ch = max(8, round(Wm * ppm)), max(8, round(Hm * ppm))
-    t = round(STONE_TILE * ppm); st = stone.resize((t, t), Image.LANCZOS); im = Image.new('RGB', (cw, ch))
-    for y in range(0, ch, t):
-        for x in range(0, cw, t): im.paste(st, (x, y))
-    for m in [m for m in marks if m['wall'] == wid]:
-        p = photos.get(m['photo'])
-        if p is None or not os.path.exists(os.path.join(PHOTOS, m['photo'])): print('  missing photo', m['photo']); continue
-        src = ImageOps.exif_transpose(Image.open(os.path.join(PHOTOS, m['photo']))).convert('RGB')   # as the browser shows it
-        sx, sy = src.width / m['size'][0], src.height / m['size'][1]                                  # in case the file was resized
-        quad = [(x * sx, y * sy) for x, y in m['pts']]          # bottom-left, bottom-right, top-right, top-left
-        u0, u1 = m['u']; h0, h1 = m['h']
-        x0 = (SIDE + u0 * w['len']) * ppm; x1 = (SIDE + u1 * w['len']) * ppm
-        y0 = (ABOVE + w['top'] - h1) * ppm; y1 = (ABOVE + w['top'] - h0) * ppm    # image rows: top of the wall first
-        bx, by = int(math.floor(x0)), int(math.floor(y0)); bw, bh = int(math.ceil(x1)) - bx, int(math.ceil(y1)) - by
-        rect = [(x0 - bx, y1 - by), (x1 - bx, y1 - by), (x1 - bx, y0 - by), (x0 - bx, y0 - by)]
-        co = solve_h(rect, quad)
-        part = src.transform((bw, bh), Image.PERSPECTIVE, co, Image.BICUBIC)
-        mask = Image.new('L', src.size, 255).transform((bw, bh), Image.PERSPECTIVE, co, Image.BILINEAR)
-        im.paste(part, (bx, by), mask)
-    tex[wid] = (im, ppm)
-    print(f'wall {wid}: {w["len"]:.1f} m × {w["top"] - w["bot"]:.1f} m, {im.width}×{im.height} px')
-if not tex:                                                        # nothing marked: the model as built
+if not marks:                                                      # nothing marked: the model as built
     shutil.copy(BASE, GLB); print('no photo marks: model without photos'); sys.exit(0)
-
-# ---------- atlas (shelves, tallest first)
-AW = 4096; order = sorted(tex, key=lambda k: -tex[k][0].height); place = {}; x = y = sh = 0
-for k in order:
-    im = tex[k][0]
-    if x + im.width > AW: x, y, sh = 0, y + sh + 4, 0
-    place[k] = (x, y); x += im.width + 4; sh = max(sh, im.height)
-AH = y + sh; atlas = Image.new('RGB', (AW, AH), (128, 120, 110))
-for k, (px, py) in place.items(): atlas.paste(tex[k][0], (px, py))
-if AH > 8192: sys.exit('too many walls for one atlas: lower PPM at the top of this script')
-print(f'atlas {AW}×{AH}')
 
 # ---------- the model
 if not os.path.exists(BASE): shutil.copy(GLB, BASE)
@@ -157,7 +120,7 @@ P = read(prim['attributes']['POSITION']); N = read(prim['attributes']['NORMAL'])
 
 # each marked wall in model coordinates (x east, z south, y up): its outline from the left end, with the distance along it
 walls = []
-for k in tex:
+for k in sorted({m['wall'] for m in marks}):
     g = np.array(W[k]['gpts'], float); seg = np.diff(g, axis=0); sl = np.linalg.norm(seg, axis=1)
     cum = np.r_[0, np.cumsum(sl)] * W[k]['len'] / max(sl.sum(), 1e-9)      # scaled to the wall's measured width
     walls.append((k, g, seg, sl, cum))
@@ -183,12 +146,62 @@ def match(P, I, span=False):
         dist, s, nrm = on_wall(c[:, [0, 2]], wi); ln = W[k]['len']; u0 = min(m['u'][0] for m in marks if m['wall'] == k) * ln
         u1 = max(m['u'][1] for m in marks if m['wall'] == k) * ln
         if not span: u0, u1 = 0, ln
-        ok = (dist < bd) & (s > u0 - .3) & (s < u1 + .3) & (np.abs((fh * nrm).sum(1)) > .8) & steep
+        # a face round the corner from the wall's end lands on one point of it, and would only smear the texture
+        va = on_wall(tri[:, :, [0, 2]].reshape(-1, 2), wi)[1].reshape(-1, 3); wide = np.linalg.norm(np.ptp(tri[:, :, [0, 2]], axis=1), axis=1)
+        flat = np.ptp(va, axis=1) > .5 * wide
+        ok = (dist < bd) & (s > u0 - .3) & (s < u1 + .3) & (np.abs((fh * nrm).sum(1)) > .8) & steep & flat
         best[ok] = wi; bd[ok] = dist[ok]
     return best
 
 
 best = match(P, I); hit = best >= 0
+# the heights each wall's texture must cover: the listed top and bottom come from the survey, and the model's faces can
+# reach further (deep foundations, tops the survey missed); a corner outside the texture would skew the whole face
+SPAN = {}
+for wi, (k, *_) in enumerate(walls):
+    y = P[I[best == wi]][:, :, 1]; w = W[k]
+    SPAN[k] = (min(w['bot'] - BELOW, float(y.min())) if y.size else w['bot'] - BELOW, max(w['top'] + ABOVE, float(y.max())) if y.size else w['top'] + ABOVE)
+
+# ---------- one texture per marked wall
+tex = {}
+for wid in sorted({m['wall'] for m in marks}):
+    w = W[wid]; Wm = w['len'] + 2 * SIDE; lo, hi = SPAN[wid]; Hm = hi - lo
+    ppm = min(PPM, 2048 / max(Wm, Hm))
+    cw, ch = max(8, round(Wm * ppm)), max(8, round(Hm * ppm))
+    t = round(STONE_TILE * ppm); st = stone.resize((t, t), Image.LANCZOS); im = Image.new('RGB', (cw, ch))
+    for y in range(0, ch, t):
+        for x in range(0, cw, t): im.paste(st, (x, y))
+    for m in [m for m in marks if m['wall'] == wid]:
+        p = photos.get(m['photo'])
+        if p is None or not os.path.exists(os.path.join(PHOTOS, m['photo'])): print('  missing photo', m['photo']); continue
+        src = ImageOps.exif_transpose(Image.open(os.path.join(PHOTOS, m['photo']))).convert('RGB')   # as the browser shows it
+        sx, sy = src.width / m['size'][0], src.height / m['size'][1]                                  # in case the file was resized
+        quad = [(x * sx, y * sy) for x, y in m['pts']]          # bottom-left, bottom-right, top-right, top-left
+        u0, u1 = m['u']; h0, h1 = m['h']
+        x0 = (SIDE + u0 * w['len']) * ppm; x1 = (SIDE + u1 * w['len']) * ppm
+        y0 = (hi - h1) * ppm; y1 = (hi - h0) * ppm    # image rows: top of the wall first
+        bx, by = int(math.floor(x0)), int(math.floor(y0)); bw, bh = int(math.ceil(x1)) - bx, int(math.ceil(y1)) - by
+        rect = [(x0 - bx, y1 - by), (x1 - bx, y1 - by), (x1 - bx, y0 - by), (x0 - bx, y0 - by)]
+        co = solve_h(rect, quad)
+        part = src.transform((bw, bh), Image.PERSPECTIVE, co, Image.BICUBIC)
+        mask = Image.new('L', src.size, 255).transform((bw, bh), Image.PERSPECTIVE, co, Image.BILINEAR)
+        im.paste(part, (bx, by), mask)
+    tex[wid] = (im, ppm)
+    print(f'wall {wid}: {w["len"]:.1f} m × {w["top"] - w["bot"]:.1f} m, {im.width}×{im.height} px')
+if not tex:                                                        # nothing marked: the model as built
+    shutil.copy(BASE, GLB); print('no photo marks: model without photos'); sys.exit(0)
+
+# ---------- atlas (shelves, tallest first)
+AW = 4096; order = sorted(tex, key=lambda k: -tex[k][0].height); place = {}; x = y = sh = 0
+for k in order:
+    im = tex[k][0]
+    if x + im.width > AW: x, y, sh = 0, y + sh + 4, 0
+    place[k] = (x, y); x += im.width + 4; sh = max(sh, im.height)
+AH = y + sh; atlas = Image.new('RGB', (AW, AH), (128, 120, 110))
+for k, (px, py) in place.items(): atlas.paste(tex[k][0], (px, py))
+if AH > 8192: sys.exit('too many walls for one atlas: lower PPM at the top of this script')
+print(f'atlas {AW}×{AH}')
+
 # the model's own windows on those walls go: the photo has the real ones
 wins = [p for p in J['meshes'][0]['primitives'] if J['materials'][p['material']]['name'] in ('castle_window', 'chillon_window')]
 for wp in wins:
@@ -205,8 +218,8 @@ for f in np.nonzero(hit)[0]:
     wi = best[f]; k = walls[wi][0]; w = W[k]; im, ppm = tex[k]; px, py = place[k]
     _, along, _ = on_wall(P[I[f]][:, [0, 2]], wi)
     for vi, s in zip(I[f], along):
-        p = P[vi]; s = float(np.clip(s, -SIDE, w['len'] + SIDE)); h = float(np.clip(p[1], w['bot'] - BELOW, w['top'] + ABOVE))
-        vp.append(p); vn.append(N[vi]); vu.append(((px + (SIDE + s) * ppm) / AW, (py + (ABOVE + w['top'] - h) * ppm) / AH))
+        p = P[vi]; s = float(np.clip(s, -SIDE, w['len'] + SIDE)); h = float(np.clip(p[1], *SPAN[k]))
+        vp.append(p); vn.append(N[vi]); vu.append(((px + (SIDE + s) * ppm) / AW, (py + (SPAN[k][1] - h) * ppm) / AH))
 vp = np.array(vp, np.float32); vn = np.array(vn, np.float32); vu = np.array(vu, np.float32)
 
 # stone faces keep the old vertices with fewer indices; photo faces get a new primitive
