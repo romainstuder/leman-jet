@@ -43,8 +43,9 @@ def main():
         gj = json.load(open(f)); md = gj.get('metadata', {}); official = bool(md.get('replaces'))
         out['sources'].append(dict(file=os.path.basename(f), source=md.get('source', 'map piece'), bbox_wgs84=md.get('bbox_wgs84')))
         if official:
-            lo0, la0, lo1, la1 = md['bbox_wgs84']; (x0, z1), (x1, z0) = P(lo0, la0), P(lo1, la1)
-            out['replace'].append([x0 + 150, z0 + 150, x1 - 150, z1 - 150])     # keep a margin where old and new meet
+            for lo0, la0, lo1, la1 in md.get('boxes') or [md['bbox_wgs84']]:
+                (x0, z1), (x1, z0) = P(lo0, la0), P(lo1, la1)
+                out['replace'].append([x0 + 150, z0 + 150, x1 - 150, z1 - 150])     # keep a margin where old and new meet
         for ft in gj['features']:
             pr = ft['properties']; k = pr['kind']; geom = ft['geometry']
             if geom['type'] == 'Point':

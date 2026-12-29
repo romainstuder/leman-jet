@@ -44,7 +44,7 @@ def latest_asset(coll, bbox_wgs, pick):
             if pick(k): return a['href']
 
 # ------------------------------------------------------------------------------------------------ terrain
-def fetch_dem(bbox, step, name):
+def fetch_dem(bbox, step, name, zone=None):
     import rasterio
     from rasterio.enums import Resampling
     E0, N0, E1, N1 = bbox; lo0, la0 = LV2WGS.transform(E0, N0); lo1, la1 = LV2WGS.transform(E1, N1)
@@ -54,6 +54,10 @@ def fetch_dem(bbox, step, name):
         key = it['id'].split('_')[-1]
         for k, a in it['assets'].items():
             if '_2_2056' in k and k.endswith('.tif') and (key not in tiles or it['id'] > tiles[key][0]): tiles[key] = (it['id'], a['href'])
+    if zone is not None:                    # a valley: only the squares it runs through
+        from shapely.geometry import box as Box
+        km = lambda k: Box(*(int(v) * 1000 + d for d in (0, 1000) for v in k.split('-')))
+        tiles = {k: t for k, t in tiles.items() if zone.intersects(km(k))}
     print(f'swissALTI3D: {len(tiles)} tiles of 1 km', flush=True)
     sub = 5                                 # read each tile at 10 m (100 x 100 samples)
     W, H = int((E1 - E0) / (2 * sub)), int((N1 - N0) / (2 * sub)); mos = np.full((H, W), np.nan, np.float32)
@@ -71,13 +75,18 @@ def fetch_dem(bbox, step, name):
             # the search also returns tiles that only touch the box: copy just the part that overlaps it
             ra, rb, ca, cb = max(0, r0), min(H, r0 + a.shape[0]), max(0, c0), min(W, c0 + a.shape[1])
             if ra < rb and ca < cb: mos[ra:rb, ca:cb] = a[ra - r0:rb - r0, ca - c0:cb - c0]
-    res = 2 * sub
+    D = dict(mos=mos, E0=E0, N1=N1, res=2 * sub)
+    if zone is None: save_dem(D, bbox, step, name)
+    return D
+
+def save_dem(D, bbox, step, name):
+    E0, N0, E1, N1 = bbox; mos, res = D['mos'], D['res']; H, W = mos.shape
     # resample onto a regular grid in game coordinates (x east, z south), heights relative to the lake
     corners = [game(*LV2WGS.transform(e, n)) for e, n in ((E0, N0), (E1, N0), (E0, N1), (E1, N1))]
     x0, x1 = max(min(c[0] for c in corners), -1e9), max(c[0] for c in corners); z0, z1 = min(c[1] for c in corners), max(c[1] for c in corners)
     gx = np.arange(math.ceil(x0 / step) * step, x1, step); gz = np.arange(math.ceil(z0 / step) * step, z1, step)
     X, Z = np.meshgrid(gx, gz); lon, lat = ungame(X, Z); E, N = WGS2LV.transform(lon, lat)
-    fx = (E - E0) / res - .5; fy = (N1 - N) / res - .5
+    fx = (E - D['E0']) / res - .5; fy = (D['N1'] - N) / res - .5
     ix, iy = np.floor(fx).astype(int), np.floor(fy).astype(int); u, v = fx - ix, fy - iy
     ok = (ix >= 0) & (iy >= 0) & (ix < W - 1) & (iy < H - 1); ix, iy = np.clip(ix, 0, W - 2), np.clip(iy, 0, H - 2)
     h = (mos[iy, ix] * (1 - u) * (1 - v) + mos[iy, ix + 1] * u * (1 - v) + mos[iy + 1, ix] * (1 - u) * v + mos[iy + 1, ix + 1] * u * v) - LAKE
@@ -88,7 +97,6 @@ def fetch_dem(bbox, step, name):
                 lv95=bbox, file=f'dem_{name}.bin', min=float(np.nanmin(h)), max=float(np.nanmax(h)))
     json.dump(meta, open(f'data/dem_{name}.json', 'w'), indent=1)
     print(f"terrain: {meta['W']} x {meta['H']} at {step} m, {meta['min'] + LAKE:.0f}–{meta['max'] + LAKE:.0f} m a.s.l. -> data/dem_{name}.bin", flush=True)
-    return dict(mos=mos, E0=E0, N1=N1, res=res)
 
 def dem_at(D, E, N):
     fx = (E - D['E0']) / D['res'] - .5; fy = (D['N1'] - N) / D['res'] - .5
@@ -111,7 +119,7 @@ ROADS = {  # TLM_STRASSE OBJEKTART -> width class (10 m, 8 m, 6 m, 4 m, 3 m road
     8: 'road10', 9: 'road8', 10: 'road6', 11: 'road4', 12: 'road3', 20: 'road4', 6: 'road4', 15: 'path', 16: 'path'}
 FOREST = {12: 'forest', 11: 'forest_open', 14: 'forest_open'}
 
-def fetch_tlm(bbox, name, D):
+def fetch_tlm(bbox, name, D, zone=None, windows=None, dems=None, skip=None):
     import pyogrio
     from shapely import from_wkb
     from shapely.geometry import mapping
@@ -121,6 +129,20 @@ def fetch_tlm(bbox, name, D):
     feats = []
     def ll(c): lo, la = LV2WGS.transform(c[0], c[1]); return [round(lo, 7), round(la, 7)]
     def read(layer, cols):
+        if windows:                         # a valley: read window by window, each feature once, only what touches it
+            t = time.time(); out = {}; import shapely; shapely.prepare(zone)
+            for w in windows:
+                for tries in range(4):
+                    try: r = pyogrio.raw.read(src, layer=layer, bbox=w, columns=cols + ['UUID']); break
+                    except Exception as ex:
+                        if tries == 3: raise
+                        print('   retry', layer, str(ex)[:80], flush=True); time.sleep(3)
+                names = list(r[0]['fields']); u = names.index('UUID')
+                for k, g in enumerate(r[2]):
+                    key = r[3][u][k]
+                    if key in out: continue
+                    g = from_wkb(g); out[key] = (g, {n: r[3][i][k] for i, n in enumerate(names)}) if zone.intersects(g) and not (skip and skip(g)) else None
+            out = [v for v in out.values() if v]; print(f'  {layer}: {len(out)} in {time.time() - t:.0f} s', flush=True); return out
         t = time.time(); r = pyogrio.raw.read(src, layer=layer, bbox=bbox, columns=cols)
         names = list(r[0]['fields']); print(f'  {layer}: {len(r[2])} in {time.time() - t:.0f} s', flush=True)
         return [(from_wkb(g), {n: r[3][i][k] for i, n in enumerate(names)}) for k, g in enumerate(r[2])]
@@ -164,7 +186,7 @@ def fetch_tlm(bbox, name, D):
     # standing water (lakes, ponds, gravel pits) with its own level, and broad rivers: the ground grid is lowered under them,
     # so the game's water surface has a bed below it. Lake Geneva has its own shoreline in the game and is left out.
     from shapely.geometry import box as Box
-    frame = Box(*bbox); bed = []
+    frame = zone if zone is not None else Box(*bbox); bed = []
     for g, a in read('TLM_BODENBEDECKUNG', ['OBJEKTART']):
         o = int(a['OBJEKTART'])
         if o not in (5, 10): continue
@@ -178,7 +200,7 @@ def fetch_tlm(bbox, name, D):
             else:
                 q = p.buffer(0).intersection(frame)
                 if not q.is_empty: bed.append((q, None))
-    if bed: carve(bed, D, name)
+    for nm in (dems or [name]) if bed else []: carve(bed, D, nm)
     # hard runways: centre line and width
     for g, a in read('TLM_VERKEHRSBAUTE_PLY', ['OBJEKTART']):
         if int(a['OBJEKTART']) != 3 or g.area < 15000: continue
@@ -193,7 +215,7 @@ def fetch_tlm(bbox, name, D):
             feats.append(dict(type='Feature', geometry=dict(type='Point', coordinates=ll(c)), properties=dict(kind=kind if kind == 'name' else 'name', name=a['NAME'], verified=True, major=kind == 'place')))
     lo0, la0 = LV2WGS.transform(bbox[0], bbox[1]); lo1, la1 = LV2WGS.transform(bbox[2], bbox[3])
     meta = dict(source='swissTLM3D (swisstopo), ' + url.rsplit('/', 1)[-1], replaces=True, bbox_wgs84=[lo0, la0, lo1, la1], lv95=bbox,
-                counts={k: sum(f['properties']['kind'] == k for f in feats) for k in sorted({f['properties']['kind'] for f in feats})})
+                **({'boxes': [[*LV2WGS.transform(w[0], w[1]), *LV2WGS.transform(w[2], w[3])] for w in windows]} if windows else {}), counts={k: sum(f['properties']['kind'] == k for f in feats) for k in sorted({f['properties']['kind'] for f in feats})})
     os.makedirs('maps/extracted', exist_ok=True)
     json.dump(dict(type='FeatureCollection', metadata=meta, features=feats), open(f'maps/extracted/swisstopo_{name}.geojson', 'w'), ensure_ascii=False, separators=(',', ':'))
     print('landscape model ->', f'maps/extracted/swisstopo_{name}.geojson', meta['counts'], flush=True)
