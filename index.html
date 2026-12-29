@@ -1516,7 +1516,7 @@ function reset(){
 }
 $('free').onclick=()=>{const c=CITIES[CITY];start('free');place(c.water,c.wh);msg('Jet ski · '+c.name+'<small>Head anywhere. The Jet d\'Eau is far west, Chillon far east.</small>',3)};$('raceBtn').onclick=()=>start('race');
 $('menuBtn').onclick=()=>{if(S.mode==='snow')SNOW.exit();S.mode='menu';$('menu').style.display='flex';document.body.classList.remove('viewing');ski.visible=S.veh==='ski';car.visible=S.veh==='car';plane.visible=S.veh==='plane'||S.veh==='walk';WK.g.visible=S.veh==='walk';heli.visible=S.veh==='heli'};
-$('vehBtn').onclick=switchVeh;$('carBtn').onclick=()=>{const c=CITIES[CITY];start('free');S.h=c.rh;toCar(c.road);msg('On the road<small>Real roads from swisstopo and OpenStreetMap · C or the button to swap to the jet ski</small>',3)};
+$('vehBtn').onclick=switchVeh;$('carBtn').onclick=()=>{const c=CITIES[CITY];start('free');S.h=c.rh;toCar(c.road);msg('On the road<small>Real roads from swisstopo and OpenStreetMap · C or the button to swap to the seaplane</small>',3)};
 const OV={az:-.85,el:.16,dist:140,ptrs:new Map(),idle:0};window.__ov=OV;
 $('viewBtn').onclick=()=>{S.mode='view';$('menu').style.display='none';document.body.classList.add('viewing');document.body.classList.remove('heli');WK.g.visible=false;ski.visible=false;car.visible=false;plane.visible=false;heli.visible=false;arrow.visible=false;CP.forEach(c=>c.g.visible=false);OV.az=-.85;setView(0)};
 const VIEWS=[
@@ -1530,7 +1530,7 @@ const VIEWS=[
  {k:'Lavaux',t:'Lavaux vineyard terraces',p:'UNESCO World Heritage since 2007: from Lutry to Vevey, 400\u2013450 km of stone walls hold more than 10,000 terraces of Chasselas vines, with the villages of Cully, Epesses, Rivaz and Saint-Saphorin on the slopes.',at:()=>{const p=P(6.752,46.4885);return{x:p[0],z:p[1],y:heightAt(p[0],p[1])+20}},d:3000,lav:true,az:.15},
  {k:'Gruyères',t:'Gruyères',p:'The counts\' castle (built 1270–82) crowns a hog-back hill above the Sarine plain, with the wide cobbled Rue du Bourg falling from its gate to the Porte de Saint-Germain and the church of Saint-Théodule to the side.',at:()=>{const p=GRU.W(70,0);return{x:p[0],z:p[1],y:heightAt(p[0],p[1])+10}},d:300,gru:true},
  {k:'Montreux',t:'Montreux Riviera',p:'Belle Époque Montreux, modelled in Blender: the Montreux Palace (1906) with its domed pavilions, the Grand Hôtel Suisse Majestic (1870) opposite the station, the Eden Palace, the cast-iron Marché couvert given by Henri Nestlé (1891–92), the Casino rebuilt after the 1971 fire, and the Gothic church of Saint-Vincent above the old village of Les Planches. Palms, flower beds and plane trees line the quays.',at:()=>{const m=MTX.focus||MTX.marks.market;return{x:m.x,z:m.z,y:(m.y||2)+14}},d:520,mtx:true},
- {k:'Genève',t:'La Rade de Genève',p:'The harbour of Geneva: the Jet d\'Eau at the end of the Jetée des Eaux-Vives, the Bains des Pâquis on their jetty with the Pâquis lighthouse, the Monument Brunswick on the Quai du Mont-Blanc, the flower clock in the Jardin Anglais and the Île Rousseau where the Rhône leaves the lake.',at:()=>({x:JET[0]-300,z:JET[1]+100,y:20}),d:900,mtx:true},
+ {k:'Genève',t:'La Rade de Genève',p:'The harbour of Geneva: the Jet d\'Eau at the end of the Jetée des Eaux-Vives, the Bains des Pâquis on their jetty with the Pâquis lighthouse, the Monument Brunswick on the Quai du Mont-Blanc, the flower clock in the Jardin Anglais and the Île Rousseau where the Rhône leaves the lake.',at:()=>({x:JET[0]-300,z:JET[1]+100,y:20}),d:900,mtx:true,ski:true},
  {k:'Vieille-Ville',t:'Old town of Geneva',p:'On the hill of the old town: the Cathédrale Saint-Pierre with its neoclassical portico (1752–55) and green spire (1895), the Hôtel de Ville with the Tour Baudet and the old Arsenal\'s cannons, and below the old ramparts the 100 m Reformation Wall (1909–17) in the Parc des Bastions. Downstream, the Bâtiment des Forces Motrices stands in the Rhône.',at:()=>{const m=GVA.marks.gva_cathedral;return{x:m.x,z:m.z,y:(m.y||heightAt(m.x,m.z))+20}},d:380,mtx:true},
  {k:'Nations',t:'Palais des Nations',p:'The Palais des Nations (1929–38), the United Nations Office at Geneva, drawn from its real footprint, and the avenue of flags on the Place des Nations.',at:()=>{const m=GVA.marks.gva_flags;return{x:m.x,z:m.z-150,y:(m.y||heightAt(m.x,m.z))+15}},d:560,mtx:true},
  {k:'EPFL',t:'EPFL – Rolex Learning Center',p:'The Rolex Learning Center (SANAA, 2010): a single 166 × 121 m room whose floor and roof rise and fall together around 14 patios. Beside it, the 235 m slate roof of Kengo Kuma\'s ArtLab (2016); to the north, the SwissTech Convention Center (2014), whose west face is clad in dye-sensitised solar cells invented at EPFL.',at:()=>{const f=DOR_FP.rlc;return{x:f.x,z:f.z,y:(f.y||heightAt(f.x,f.z))+6}},d:330,mtx:true},
@@ -1554,6 +1554,8 @@ $('vRide').onclick=()=>{const i=OV.v||0;start('free');
   else if(VIEWS[i].peilz){place({x:PEILZ.x-32,z:PEILZ.z+8},Math.atan2(32,-8));msg('Île de Peilz<small>The lone plane tree off Villeneuve</small>',2.5)}
   else if(VIEWS[i].harbour){const p=MARINA.W(1195,885),q=MARINA.W(1262,912);place({x:p[0],z:p[1]},Math.atan2(q[0]-p[0],q[1]-p[1]));msg('Port du Basset<small>Idle out through the entrance by the breakwaters</small>',2.5)}
   else if(VIEWS[i].fork){place({x:FORK.x,z:FORK.z+45},Math.PI);msg('La Fourchette<small>The giant fork off Vevey</small>',2.5)}
+  else if(!VIEWS[i].boat){const v=VIEWS[i],q=v.at();   // landmarks on land: the jet ski in the harbour of Geneva, elsewhere the car on the nearest road, turned the way that leads towards them
+    if(v.ski){const w=CITIES.geneve.water;place(w,Math.atan2(q.x-w.x,q.z-w.z))}else{toCar(q);S.h=Math.atan2(q.x-S.x,q.z-S.z);toCar(q)}msg(v.t+'<small>'+(v.ski?'Ride round the harbour':'On the nearest road · C or the button to swap vehicle')+'</small>',3)}
   else{const f=VIEWS[i].boat,h=f.head,px=f.g.position.x-Math.cos(h)*28-Math.sin(h)*30,pz=f.g.position.z+Math.sin(h)*28-Math.cos(h)*30;place({x:px,z:pz},h);msg(f.sp.name+'<small>Ride alongside the steamer</small>',2.5)}};
 cv.addEventListener('pointerdown',e=>{if(S.mode!=='view')return;try{cv.setPointerCapture(e.pointerId)}catch(_){}OV.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});OV.idle=0});
 cv.addEventListener('pointermove',e=>{if(S.mode!=='view'||!OV.ptrs.has(e.pointerId))return;const p=OV.ptrs.get(e.pointerId);
@@ -1578,9 +1580,12 @@ const LABELS={on:true,list:[],
 try{LABELS.on=localStorage.getItem('leman-labels')!=='off'}catch(e){}LABELS.menu();
 // the mine cart is a secret: O opens and closes its panel, in the menu or during a ride
 const cartMenu=on=>$('cartMenu').classList.toggle('on',on&&MINE.runs.length>0);$('cartMenu').onclick=e=>{if(e.target===$('cartMenu'))cartMenu(false)};
-const K={};addEventListener('keydown',e=>{if(e.code==='Escape'&&$('cartMenu').classList.contains('on')){cartMenu(false);return}if(e.key.toLowerCase()==='o'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey)cartMenu(!$('cartMenu').classList.contains('on'));K[e.code]=1;if(e.key.toLowerCase()==='t'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&S.mode!=='snow'){LABELS.set(!LABELS.on);if(S.mode!=='menu')msg(LABELS.on?'Place labels on':'Place labels off',1.2)}if(e.code==='KeyR'&&S.mode!=='menu'&&S.mode!=='view')reset();if(e.code==='KeyC'||(e.code==='KeyV'&&S.mode==='snow'))switchVeh();if(e.code==='Escape')$('menuBtn').onclick();if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault()});
-addEventListener('keyup',e=>K[e.code]=0);
-const dropKeys=()=>{for(const k in K)K[k]=0};addEventListener('blur',dropKeys);document.addEventListener('visibilitychange',()=>{if(document.hidden)dropKeys()});   // no keyup arrives once the window has lost focus
+// a shortcut of the browser or the system (Cmd+C, Ctrl+S…) is not for the game; Space presses the focused button wherever there are buttons to press
+const K={};addEventListener('keydown',e=>{const menus=S.mode==='menu'||S.mode==='view'||$('cartMenu').classList.contains('on');if(e.code.startsWith('Arrow')||e.code==='Space'&&!menus)e.preventDefault();if(e.metaKey||e.ctrlKey)return;
+  if(e.code==='Escape'&&$('cartMenu').classList.contains('on')){cartMenu(false);return}if(e.key.toLowerCase()==='o'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey)cartMenu(!$('cartMenu').classList.contains('on'));K[e.code]=1;if(e.key.toLowerCase()==='t'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&S.mode!=='snow'){LABELS.set(!LABELS.on);if(S.mode!=='menu')msg(LABELS.on?'Place labels on':'Place labels off',1.2)}if(e.code==='KeyR'&&S.mode!=='menu'&&S.mode!=='view')reset();if(!e.repeat&&(e.code==='KeyC'||(e.code==='KeyV'&&S.mode==='snow')))switchVeh();if(e.code==='Escape')$('menuBtn').onclick()});
+const dropKeys=()=>{for(const k in K)K[k]=0};
+addEventListener('keyup',e=>{K[e.code]=0;if(e.key==='Meta')dropKeys()});   // macOS sends no keyup for a key let go while Cmd is down
+addEventListener('blur',dropKeys);document.addEventListener('visibilitychange',()=>{if(document.hidden)dropKeys()});   // no keyup arrives once the window has lost focus
 const J={id:null,ox:0,oy:0,x:0,y:0};
 const pad=$('pad'),base=$('base'),knob=$('knob');
 pad.addEventListener('pointerdown',e=>{J.id=e.pointerId;J.ox=e.clientX;J.oy=e.clientY;J.x=J.y=0;pad.setPointerCapture(e.pointerId);base.style.display=knob.style.display='block';base.style.left=knob.style.left=e.clientX+'px';base.style.top=knob.style.top=e.clientY+'px';$('hint').style.display='none'});
@@ -1956,6 +1961,8 @@ function heliStep(dt,thr,steer,boost){
 window.__heli={HE,step:(...a)=>heliStep(...a),K};let heliUp=false,heliDn=false;
 for(const[id,set]of[['heliUp',v=>heliUp=v],['heliDn',v=>heliDn=v]]){const b=document.getElementById(id);
   b.addEventListener('pointerdown',e=>{set(true);e.preventDefault()});for(const ev of['pointerup','pointercancel','pointerleave'])b.addEventListener(ev,()=>set(false))}
+// is this point inside a building? They are listed as for the car and the walker: look one 30 m cell round the point
+function inHouse(x,z){const i0=Math.floor(x/30),j0=Math.floor(z/30);for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++)for(const o of HOUSES.get(ROAD.key(i,j))||[])if(Math.hypot(o.x-x,o.z-z)<o.r&&(!o.p||inPolyF(o.p,x,z)))return true;return false}
 function planeStep(dt,pitchIn,rollIn,boost){
   const fast=PL.kind==='sr71',boosting=boost&&S.boost>0;S.boost=Math.max(0,Math.min(1,S.boost+(boosting&&!fast?-.2:.1)*dt));   // the Blackbird cruises on its afterburners
   const ground=Math.max(waterLevel(S.x,S.z),heightAt(S.x,S.z)),overWater=shore(S.x,S.z).d<-2||(v=>v.d<v.rw-3)(valley(S.x,S.z))||!!lakeAt(S.x,S.z),runway=!overWater&&!!runwayAt(S.x,S.z,PL.air?6:0),x0=S.x,z0=S.z;
@@ -1984,7 +1991,7 @@ function planeStep(dt,pitchIn,rollIn,boost){
       else if(overWater){PL.y=ground+300;PL.pitch=.15;PL.roll=0;PL.v=fast?SRV.start:440;S.shake=1;msg(fast?'Too low!<small>The Blackbird can\'t land on water: use the runway at Sion</small>':'Splash!<small>Too steep. Land gently and level</small>',2.2)}
       else{S.shake=1;msg('Crash!<small>You climb out · walk back into the plane to fly again</small>',3);toWalk();return{nfx:Math.sin(S.h),nfz:Math.cos(S.h),boosting:false}}}}
   else if(PL.land){PL.y=heightAt(S.x,S.z);if(!runwayAt(S.x,S.z,4))PL.v=Math.min(PL.v,14)                 // on wheels; slow on the grass and aprons
-    if(!runwayAt(S.x,S.z,420)||overWater||(HOUSES.get(ROAD.key(Math.floor(S.x/30),Math.floor(S.z/30)))||[]).some(o=>o.p?inPolyF(o.p,S.x,S.z):Math.hypot(o.x-S.x,o.z-S.z)<o.r)){S.x=x0;S.z=z0;PL.v=0;S.h+=dt*1.2}}
+    if(!runwayAt(S.x,S.z,420)||overWater||inHouse(S.x,S.z)){S.x=x0;S.z=z0;PL.v=0;S.h+=dt*1.2}}
   else{PL.y=waterLevel(S.x,S.z);if(lakeAt(x0,z0)&&!lakeAt(S.x,S.z)){S.x=x0;S.z=z0;PL.y=waterLevel(x0,z0);PL.v*=.3;S.h+=dt*1.2}   // the shore of a mountain lake turns you round
     else if(!overWater){// ran aground: back to open water
       const s=shore(S.x,S.z);let nx=S.x-s.cx,nz=S.z-s.cz;const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;if(!s.inside){nx=-nx;nz=-nz}S.x=s.cx-nx*-8;S.z=s.cz-nz*-8;PL.v*=.3;S.shake=.6}}
@@ -2633,18 +2640,19 @@ function takeOff(){FL.on=true;FL.x=HK.x;FL.z=HK.z;FL.h=HK.h;FL.y=gH(HK.x,HK.z)+7
 function land(){FL.on=false;let x=Math.max(BOX[0]+60,Math.min(BOX[1]-60,FL.x)),z=Math.max(BOX[2]+60,Math.min(BOX[3]-60,FL.z));[x,z]=collide(x,z);
   Object.assign(HK,{x,z,h:FL.h,yaw:FL.h,pitch:-.1,v:0,sink:.05});HK.g.visible=true;scene.add(plane);plane.visible=false;cam.position.set(x-Math.sin(FL.h)*6,gH(x,z)+3,z-Math.cos(FL.h)*6);
   $('vehBtn').textContent=HK.fp?'Fly':'First person';bb.textContent='FAST';msg('On snowshoes<small>'+(nearestLabel(x,z)||'Les Pléiades')+'</small>',2)}
-function enterFly(st,leave){onLeave=leave;if(!hint0)hint0=$('hint').textContent;S.mode='snow';$('menu').style.display='none';document.body.classList.add('snow');
-  const go=()=>{if(!built){build();treeLOD(st.x,st.z,true)}reset();cam.near=.1;cam.far=6000;cam.updateProjectionMatrix();R.toneMappingExposure=.66;$('spd').lastChild.textContent='m';$('vehBtn').style.display='';$('hint').style.display='none';
+let visit=0;   // leaving before the mountain is built must call off what was to follow
+function enterFly(st,leave){const me=++visit;onLeave=leave;if(!hint0)hint0=$('hint').textContent;S.mode='snow';$('menu').style.display='none';document.body.classList.add('snow');
+  const go=()=>{if(me!==visit)return;if(!built){build();treeLOD(st.x,st.z,true)}reset();cam.near=.1;cam.far=6000;cam.updateProjectionMatrix();R.toneMappingExposure=.66;$('spd').lastChild.textContent='m';$('vehBtn').style.display='';$('hint').style.display='none';
     takeOff();FL.x=st.x;FL.z=st.z;FL.h=st.h;FL.v=Math.max(40,st.kmh/3.6);FL.pitch=0;const g=tps(st.x,st.z);FL.y=Math.max(st.alt,g+180);
     cam.position.set(FL.x-Math.sin(FL.h)*22,FL.y+8,FL.z-Math.cos(FL.h)*22);treeLOD(FL.x,FL.z,true);msg('Les Pléiades<small>Snow below · fly off the edge to return to the lake</small>',3)};
   if(built)go();else{msg('Les Pléiades<small>Building the mountain…</small>',30);setTimeout(go,60)}}
-function enter(){if(!hint0)hint0=$('hint').textContent;S.mode='snow';$('menu').style.display='none';document.body.classList.remove('viewing');document.body.classList.add('snow');audio();
-  const go=()=>{if(!built){build();treeLOD(SPAWN.x,SPAWN.z,true)}reset();cam.near=.1;cam.far=6000;cam.updateProjectionMatrix();R.toneMappingExposure=.66;
+function enter(){const me=++visit;if(!hint0)hint0=$('hint').textContent;S.mode='snow';$('menu').style.display='none';document.body.classList.remove('viewing');document.body.classList.add('snow');audio();
+  const go=()=>{if(me!==visit)return;if(!built){build();treeLOD(SPAWN.x,SPAWN.z,true)}reset();cam.near=.1;cam.far=6000;cam.updateProjectionMatrix();R.toneMappingExposure=.66;
     $('spd').lastChild.textContent='m';$('vehBtn').textContent=HK.fp?'Fly':'First person';$('vehBtn').style.display='';bb.textContent='FAST';
     $('hint').style.display='';$('hint').textContent=matchMedia('(pointer:coarse)').matches?'Drag here to walk · drag the right side to look':'W A S D to walk · drag to look · Shift to stride out · V first person';
     msg('Parking des Motalles<small>1205 m · pink markers lead up to La Châ</small>',3.5)};
   if(built)go();else{msg('Les Pléiades<small>Building the mountain…</small>',30);setTimeout(go,60)}}
-function exit(){if(FL.on){FL.on=false;HK.g.visible=true}if(hint0)$('hint').textContent=hint0;scene.add(plane);plane.visible=S.veh==='plane';onLeave=null;document.body.classList.remove('snow');cam.near=.5;cam.far=260000;cam.updateProjectionMatrix();R.toneMappingExposure=.6;$('spd').lastChild.textContent='km/h';bb.textContent='BOOST';$('vehBtn').textContent=S.veh==='car'?'Jet ski':'Drive car'}
+function exit(){visit++;if(FL.on){FL.on=false;HK.g.visible=true}if(hint0)$('hint').textContent=hint0;scene.add(plane);plane.visible=S.veh==='plane';onLeave=null;document.body.classList.remove('snow');cam.near=.5;cam.far=260000;cam.updateProjectionMatrix();R.toneMappingExposure=.6;$('spd').lastChild.textContent='km/h';bb.textContent='BOOST';$('vehBtn').textContent=S.veh==='car'?'Jet ski':'Drive car'}
 function reset(){if(FL.on){FL.on=false;HK.g.visible=true;scene.add(plane);plane.visible=false;$('vehBtn').textContent=HK.fp?'Fly':'First person';bb.textContent='FAST'}Object.assign(HK,{x:SPAWN.x,z:SPAWN.z,h:SPAWN.h,yaw:SPAWN.h,pitch:-.16,v:0,sink:.05});cam.position.set(HK.x-Math.sin(HK.yaw)*5,gH(HK.x,HK.z)+3,HK.z-Math.cos(HK.yaw)*5)}
 function toggleView(){if(FL.on){land();return}if(HK.fp){HK.fp=false;takeOff();return}HK.fp=true;HK.yaw=HK.h;$('vehBtn').textContent='Fly';msg(HK.fp?'First person<small>Look down to see your snowshoes</small>':'Third person',1.4)}
 return{kit:{spruceAtlas,impostorAtlas,spruceGeo,impostorGeo},setLeave:f=>{defLeave=f},enter,enterFly,exit,frame,reset,toggleView,FL,LC,get built(){return built},HK,gH,TRAIL:()=>TRAIL,LAY:L,dbg:{farH,tps:(x,z)=>tps(x,z),FAR,SC}}})();
