@@ -562,9 +562,6 @@ def main():
     if not a.area:
         if not a.near:
             sys.exit('give an area name, e.g.  fetch_swisstopo.py riviera  or  --near "Cully"')
-        import re
-        import unicodedata
-
         a.area = re.sub(
             r"[^a-z0-9]+",
             "_",
@@ -579,7 +576,6 @@ def main():
         bbox = PRESETS[a.area]
     else:
         sys.exit('give --bbox E0,N0,E1,N1 (LV95) or --near "<place>"')
-    bbox = tuple(round(v / 1000) * 1000 if i % 2 == 0 and False else v for i, v in enumerate(bbox))
     D = fetch_dem(bbox, a.step, a.area)
     if a.fine:
         fn = f"data/dem_{a.area}.json"

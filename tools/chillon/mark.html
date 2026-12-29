@@ -225,7 +225,9 @@ function listMarks() {
     d.querySelector('a').onclick = () => { marks.splice(i, 1); store() }; $('marks').appendChild(d) });
 }
 $('bDown').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(marks, null, 1)], { type: 'application/json' })); a.download = 'marks.json'; a.click() };
-$('fLoad').onchange = async e => { const f = e.target.files[0]; if (!f) return; marks = JSON.parse(await f.text()); store() };
+$('fLoad').onchange = async e => { const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  try { const m = JSON.parse(await f.text()); if (!Array.isArray(m) || !m.every(o => o && o.photo && 'wall' in o && Array.isArray(o.pts))) throw new Error('not a list of marks'); marks = m; store() }
+  catch (err) { $('step').textContent = `Could not load ${f.name}: ${err.message}. Your marks are unchanged.` } };
 </script>
 </body>
 </html>

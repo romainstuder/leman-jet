@@ -1,10 +1,13 @@
 # Bake ambient occlusion (Cycles) into a second UV set and export one GLB for the game.
+import os
 import sys
 import time
 
 import bpy
 
-bpy.ops.wm.open_mainfile(filepath="/home/claude/montreux/geneva.blend")
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+bpy.ops.wm.open_mainfile(filepath=os.path.join(HERE, "geneva.blend"))
 S = bpy.context.scene
 S.render.engine = "CYCLES"
 S.cycles.device = "CPU"
@@ -74,7 +77,7 @@ def bake(name, size):
     px = list(img.pixels)
     px = [0.18 + 0.82 * v if (i % 4) != 3 else 1 for i, v in enumerate(px)]
     img.pixels = px
-    img.filepath_raw = f"/home/claude/montreux/ao/ao_{name}.png"
+    img.filepath_raw = os.path.join(HERE, "ao", f"ao_{name}.png")
     img.file_format = "PNG"
     img.save()
     me.uv_layers.active = me.uv_layers["UVMap"]
@@ -90,18 +93,17 @@ def bake(name, size):
 
 bpy.ops.mesh.primitive_plane_add(size=600, location=(0, 0, 0))
 bpy.context.object.name = "GROUND"
-import os
 
-os.makedirs("/home/claude/montreux/ao", exist_ok=True)
+os.makedirs(os.path.join(HERE, "ao"), exist_ok=True)
 for n, sz in SIZES.items():
     bake(n, sz)
-bpy.ops.wm.save_as_mainfile(filepath="/home/claude/montreux/geneva_baked.blend")
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "geneva_baked.blend"))
 bpy.data.objects.remove(bpy.data.objects["GROUND"])
 for o in bpy.data.objects:
     o.select_set(True)
     o.hide_render = False
 bpy.ops.export_scene.gltf(
-    filepath="/home/claude/montreux/geneva.glb",
+    filepath=os.path.join(HERE, "geneva.glb"),
     export_format="GLB",
     use_selection=True,
     export_image_format="JPEG",
@@ -112,4 +114,4 @@ bpy.ops.export_scene.gltf(
     export_normals=True,
     export_materials="EXPORT",
 )
-print("exported", os.path.getsize("/home/claude/montreux/geneva.glb") // 1024, "KB")
+print("exported", os.path.getsize(os.path.join(HERE, "geneva.glb")) // 1024, "KB")

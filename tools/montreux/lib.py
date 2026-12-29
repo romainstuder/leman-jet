@@ -1,12 +1,13 @@
 # Shared Blender helpers for the Montreux models (true scale, metres, Z up, front = -Y = lake side)
 import math
+import os
 import random
 
 import bmesh
 import bpy
 from mathutils import Vector
 
-TEX = "./tex/"
+TEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tex", "")
 R = random.Random(11)
 MATS = {}
 
@@ -35,8 +36,6 @@ def mat(name, tex=None, color=(1, 1, 1), rough=0.85, metal=0.0, emit=0.0, spec=0
         uv.uv_map = "UVMap"
         nt.links.new(uv.outputs[0], t.inputs[0])
         nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
-        import os
-
         if os.path.exists(TEX + tex + "_n.png"):  # relief: normal map
             ni = bpy.data.images.load(TEX + tex + "_n.png", check_existing=True)
             ni.colorspace_settings.name = "Non-Color"

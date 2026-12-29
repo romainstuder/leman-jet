@@ -1,10 +1,12 @@
 # Geneva landmarks for the game, true size, front = -Y.   python3.13 build_geneva.py
 import math
+import os
 import sys
 
 import bpy
 
-sys.path.insert(0, "/home/claude/montreux")
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 from lib import (
     CUBE,
     ROOF,
@@ -608,5 +610,5 @@ hotel_de_ville()
 bfm()
 phare_ev()
 flags()
-bpy.ops.wm.save_as_mainfile(filepath="/home/claude/montreux/geneva.blend")
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "geneva.blend"))
 print("built", len(OUT), sum(len(o.data.polygons) for o in OUT.values()), "faces")
