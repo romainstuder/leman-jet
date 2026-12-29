@@ -188,3 +188,26 @@ def test_car_goes_into_a_tunnel_and_stays_there(page):
     )
     assert away > 100
     assert depth > 8
+
+
+def test_fast_car_scraping_a_tunnel_wall_stays_on_the_road(page):
+    click(page, "carBtn")
+    k = page.evaluate(  # in the A9 tunnel near 29128, -2752
+        "() => {const R = __leman.ROAD; for (let k = 0; k < R.m; k++) if (R.BR[k] === 2 && R.CL[k] === 0"
+        " && Math.hypot(R.X[k] - 29128, R.Z[k] + 2752) < 60) return k}"
+    )
+    highest = page.evaluate(
+        """k => new Promise(done => {
+          const {S, C, ROAD: R} = __leman, n = R.NX[k];
+          S.x = R.X[k]; S.z = R.Z[k]; S.h = Math.atan2(R.X[n] - S.x, R.Z[n] - S.z) + 0.5;
+          C.y = R.Y[k]; C.k = k; C.v = 50; C.steer = 0;
+          let top = 0, t0 = performance.now();
+          const look = () => {
+            const road = C.k < 0 ? -1e9 : Math.max(R.Y[C.k], R.Y[R.NX[C.k]] ?? -1e9);
+            top = Math.max(top, C.y - road);
+            performance.now() - t0 < 2000 ? requestAnimationFrame(look) : done(top)};
+          requestAnimationFrame(look);
+        })""",
+        k,
+    )
+    assert highest < 2

@@ -77,6 +77,7 @@ body.viewing #vehBtn{display:none!important}
 @media (min-width:900px){#card{width:min(1080px,100%);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);column-gap:22px;align-items:start}#choices{margin-top:0}}
 @media (max-width:420px){#card{padding:14px 12px 12px}#card .big{padding:8px 10px;font-size:15px}}
 #gfx,#tod,#lbl{font-size:12px;color:#56656f;margin-top:6px}#gfx button,#tod button,#lbl button{font:inherit;color:#16324a;font-weight:700;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+@media(pointer:coarse){#gfx,#tod,#lbl{margin-top:0}#gfx button,#tod button,#lbl button{min-height:40px;padding:0 1px}}
 #smapW{position:relative;margin-top:10px}#smap{display:block;width:100%;border-radius:12px;border:2px solid #c9d6df;cursor:crosshair;touch-action:manipulation;background:#cfe3ec}#smapTip{font-size:12px;color:#56656f;margin-top:4px}#smapBack{position:absolute;top:8px;right:8px;height:32px;padding:0 10px;border-radius:9px;background:rgba(255,255,255,.92);color:#16324a;font-size:12px;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 #cities{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}#cities span{font-weight:800;font-size:14px;color:#56656f;margin-right:2px;white-space:nowrap}#cities button{flex:1 0 auto;padding:0 10px;min-height:34px;border-radius:999px;font-weight:800;font-size:13px;background:#fff;color:#16324a;border:2px solid #c9d6df}#cities button.on{background:#16324a;color:#fff;border-color:#16324a}
 .big{display:block;width:100%;min-height:52px;border-radius:12px;font-weight:900;font-size:17px;margin-top:10px;text-align:left;padding:10px 16px}
@@ -1387,9 +1388,10 @@ function nearRoadAt(x,z,yr){const i0=Math.floor(x/30),j0=Math.floor(z/30);let bs
   for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++){const a=ROAD.H.get(ROAD.key(i,j));if(a)for(const k of a){const n=ROAD.NX[k]>=0?ROAD.NX[k]:k,ax=ROAD.X[k],az=ROAD.Z[k],dx=ROAD.X[n]-ax,dz=ROAD.Z[n]-az,l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)):0,d=Math.hypot(ax+dx*t-x,az+dz*t-z);
       if(d>DRV(k)-.3)continue;const y=ROAD.Y[k]+(ROAD.Y[n]-ROAD.Y[k])*t,dy=Math.abs(y-yr),on=C.k>=0&&(k===C.k||k===ROAD.NX[C.k]||k===ROAD.PV[C.k]);if(!on&&(ROAD.BR[k]||ROAD.BR[n])&&dy>4)continue;const sc=on?d-100:dy*4+d;if(sc<bs){bs=sc;b={d,k,y}}}}
   return b}
-// like nearRoad, but to the stretches between the points: the nearest point may be on another road than the one you are on
-function nearLane(x,z){const i0=Math.floor(x/30),j0=Math.floor(z/30);let bd=1e9,bk=-1;
-  for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++)for(const k of ROAD.H.get(ROAD.key(i,j))||[]){const n=ROAD.NX[k]>=0?ROAD.NX[k]:k,ax=ROAD.X[k],az=ROAD.Z[k],dx=ROAD.X[n]-ax,dz=ROAD.Z[n]-az,l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)):0,d=Math.hypot(ax+dx*t-x,az+dz*t-z);if(d<bd){bd=d;bk=k}}
+// like nearRoad, but to the stretches between the points (the nearest point may be on another road than the one you are on), and
+// without the bridges above and the tunnels below height yr
+function nearLane(x,z,yr){const i0=Math.floor(x/30),j0=Math.floor(z/30);let bd=1e9,bk=-1;
+  for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++)for(const k of ROAD.H.get(ROAD.key(i,j))||[]){const n=ROAD.NX[k]>=0?ROAD.NX[k]:k,ax=ROAD.X[k],az=ROAD.Z[k],dx=ROAD.X[n]-ax,dz=ROAD.Z[n]-az,l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)):0,d=Math.hypot(ax+dx*t-x,az+dz*t-z);if(d<bd&&!((ROAD.BR[k]||ROAD.BR[n])&&Math.abs(ROAD.Y[k]+(ROAD.Y[n]-ROAD.Y[k])*t-yr)>4)){bd=d;bk=k}}
   return bk<0?null:{d:bd,k:bk}}
 function groundH(x,z){let yr=null;try{yr=C.y}catch(e){}const r=yr!==null?nearRoadAt(x,z,yr):nearRoad(x,z);if(r&&r.d<DRV(r.k)-.3)return r.y+.06+(3-ROAD.CL[r.k])*.012;
   return heightAt(x,z)}
@@ -1430,7 +1432,7 @@ for(const[x,z,f]of[[-.83,1.36,1],[.83,1.36,1],[-.83,-1.36,0],[.83,-1.36,0]]){
   for(let k=0;k<5;k++){const sp=new THREE.Mesh(new THREE.BoxGeometry(.03,.42,.06),chrome);sp.position.x=Math.sign(x)*.145;sp.rotation.x=k*Math.PI*2/5;spin.add(sp)}
   WHEELS.push(spin);if(f)FRONT.push(pivot)}
 }
-const C={y:2,k:-1,v:0,steer:0,spin:0,pitch:0,roll:0};
+const C={y:2,k:-1,tun:false,v:0,steer:0,spin:0,pitch:0,roll:0};
 const HOUSES=new Map();
 // how far along the car→camera line the view stays clear of building footprints (1 = all the way)
 let hitN=0;   // counts the look-ups, so a building listed in several cells is only tested once in each
@@ -1464,7 +1466,7 @@ function polyPush(p,x,z,m){const n=p.length/2;let inside=false,bd=1e9,bx=0,bz=0;
     const ex=cx-ax,ez=cz-az,l2=ex*ex+ez*ez||1;let t=((x-ax)*ex+(z-az)*ez)/l2;t=t<0?0:t>1?1:t;const px=ax+ex*t,pz=az+ez*t,d=Math.hypot(x-px,z-pz);if(d<bd){bd=d;bx=px;bz=pz}}
   if(!inside&&bd>=m)return null;let nx=x-bx,nz=z-bz;const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;if(inside){nx=-nx;nz=-nz}return[bx+nx*m-x,bz+nz*m-z]}
 function carStep(dt,thr,steer,boost){
-  const r=nearLane(S.x,S.z),onRoad=!!(r&&r.d<DRV(r.k));
+  const r=nearLane(S.x,S.z,C.y),onRoad=!!(r&&r.d<DRV(r.k));
   const boosting=boost&&S.boost>0&&thr>0;S.boost=Math.max(0,Math.min(1,S.boost+(boosting?-.3:.1)*dt));
   let fx=Math.sin(S.h),fz=Math.cos(S.h);
   const hF=groundH(S.x+fx*1.5,S.z+fz*1.5),hB=groundH(S.x-fx*1.5,S.z-fz*1.5);
@@ -1481,7 +1483,7 @@ function carStep(dt,thr,steer,boost){
   const n=Math.max(1,Math.ceil(Math.abs(C.v)*dt/2));let sh;
   for(let st=0;st<n;st++){S.x+=fx*C.v*dt/n;S.z+=fz*C.v*dt/n;
     sh=shore(S.x,S.z);
-    const rr=nearLane(S.x,S.z),onR=!!(rr&&rr.d<DRV(rr.k));
+    const rr=nearLane(S.x,S.z,C.y),onR=!!(rr&&rr.d<DRV(rr.k));
     {const RV=valley(S.x,S.z);if(RV.d<RV.rw+3&&!onR){let nx=S.x-RV.cx,nz=S.z-RV.cz;const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;S.x=RV.cx+nx*(RV.rw+3);S.z=RV.cz+nz*(RV.rw+3);if(C.v*(fx*nx+fz*nz)<0){S.shake=Math.min(1,Math.abs(C.v)/40);C.v*=.3}}}
     if(sh.d<3&&!onR){let nx=S.x-sh.cx,nz=S.z-sh.cz;const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;if(sh.inside){nx=-nx;nz=-nz}S.x=sh.cx+nx*3;S.z=sh.cz+nz*3;if(C.v*(fx*nx+fz*nz)<0){S.shake=Math.min(1,Math.abs(C.v)/40);C.v*=.3}}
     const i0=Math.floor(S.x/30),j0=Math.floor(S.z/30);let hit=false;hitN++;
@@ -1492,13 +1494,15 @@ function carStep(dt,thr,steer,boost){
     if(hit)leaveHouses(1.1);
     for(const o of SOLID){const dx=S.x-o.x,dz=S.z-o.z,d=Math.hypot(dx,dz),rr=o.r+1.2;if(d<rr&&d>0){S.x=o.x+dx/d*rr;S.z=o.z+dz/d*rr;C.v*=.4}}}
   S.vx=fx*C.v;S.vz=fz*C.v;
-  // the walls of a tunnel: underground, the car stays between them and scrapes along
-  if(C.k>=0&&C.y<heightAt(S.x,S.z)-3){let bd=1e9,bx=0,bz=0,tunnel=false;for(const k of[C.k,ROAD.NX[C.k],ROAD.PV[C.k]]){const n=k<0?-1:ROAD.NX[k];if(n<0)continue;if(ROAD.BR[k]===2||ROAD.BR[n]===2)tunnel=true;
-      const ax=ROAD.X[k],az=ROAD.Z[k],dx=ROAD.X[n]-ax,dz=ROAD.Z[n]-az,t=Math.max(0,Math.min(1,((S.x-ax)*dx+(S.z-az)*dz)/(dx*dx+dz*dz||1))),px=ax+dx*t,pz=az+dz*t,d=Math.hypot(S.x-px,S.z-pz);if(d<bd){bd=d;bx=px;bz=pz}}
-    const w=DRV(C.k)-.6;if(tunnel&&bd>w){S.x=bx+(S.x-bx)*w/bd;S.z=bz+(S.z-bz)*w/bd;C.v*=.985}}
+  // the walls of a tunnel: once under the hill, the car stays between them to the far end, and scrapes along
+  const tube=k=>k>=0&&(ROAD.BR[k]===2||ROAD.NX[k]>=0&&ROAD.BR[ROAD.NX[k]]===2);C.tun=tube(C.k)&&(C.tun||C.y<heightAt(S.x,S.z)-3);
+  if(C.tun){let bd=1e9,bx=0,bz=0;const see=k=>{const n=ROAD.NX[k];if(n<0)return;const ax=ROAD.X[k],az=ROAD.Z[k],dx=ROAD.X[n]-ax,dz=ROAD.Z[n]-az,t=Math.max(0,Math.min(1,((S.x-ax)*dx+(S.z-az)*dz)/(dx*dx+dz*dz||1))),px=ax+dx*t,pz=az+dz*t,d=Math.hypot(S.x-px,S.z-pz);if(d<bd){bd=d;bx=px;bz=pz}};
+    for(let k=C.k,i=0;k>=0&&i<9;i++,k=ROAD.NX[k])see(k);for(let k=ROAD.PV[C.k],i=0;k>=0&&i<8;i++,k=ROAD.PV[k])see(k);   // a fast car passes several short stretches in one frame
+    const w=DRV(C.k)-.6;if(bd<1e9&&bd>w){S.x=bx+(S.x-bx)*w/bd;S.z=bz+(S.z-bz)*w/bd;C.v*=.985}}
   {const g=nearRoadAt(S.x,S.z,C.y);C.k=g?g.k:-1}
-  const rx=-fz,rz=fx,hf=groundH(S.x+fx*1.4,S.z+fz*1.4),hb=groundH(S.x-fx*1.4,S.z-fz*1.4),hr=groundH(S.x+rx*.9,S.z+rz*.9),hl=groundH(S.x-rx*.9,S.z-rz*.9);
-  C.y=Math.max(groundH(S.x,S.z),(hf+hb)/2);
+  // the ground under the bumpers and the wheels; beyond a tunnel's wall or a bridge's edge it is the hill above or the valley below: not for this car
+  const h0=groundH(S.x,S.z),gh=(x,z)=>{const h=groundH(x,z);return Math.abs(h-h0)>3?h0:h},rx=-fz,rz=fx,hf=gh(S.x+fx*1.4,S.z+fz*1.4),hb=gh(S.x-fx*1.4,S.z-fz*1.4),hr=gh(S.x+rx*.9,S.z+rz*.9),hl=gh(S.x-rx*.9,S.z-rz*.9);
+  C.y=Math.max(h0,(hf+hb)/2);
   C.pitch+=(Math.atan2(hf-hb,2.8)-C.pitch)*Math.min(1,dt*10);C.roll+=(Math.atan2(hl-hr,1.8)-C.roll)*Math.min(1,dt*10);
   car.position.set(S.x,C.y,S.z);car.rotation.set(-C.pitch,S.h,0,'YXZ');car.rotation.z=C.roll;
   carBody.rotation.set(-Math.max(-6,Math.min(6,a*.02))*.01,0,-C.steer*Math.min(1,Math.abs(C.v)/30)*.035);
@@ -1523,7 +1527,7 @@ function start(mode){
 function toCar(near){let bk=0,bd=1e18;for(let k=0;k<ROAD.m;k++){if(ROAD.CL[k]===4||ROAD.CL[k]===9||ROAD.BR[k]===2)continue;const d=(ROAD.X[k]-near.x)**2+(ROAD.Z[k]-near.z)**2;if(d<bd){bd=d;bk=k}}
   const nb=ROAD.NX[bk]>=0?ROAD.NX[bk]:bk,pb=ROAD.NX[bk]>=0?bk:ROAD.PV[bk];let h=Math.atan2(ROAD.X[nb]-ROAD.X[pb],ROAD.Z[nb]-ROAD.Z[pb]);if(Math.cos(h-S.h)<0)h+=Math.PI;
   const off=ROAD.CL[bk]<=1?0:ROAD.HW[ROAD.CL[bk]]*.38;
-  heli.visible=false;document.body.classList.remove('heli');WK.g.visible=false;PL.parked=null;S.veh='car';S.x=ROAD.X[bk]-Math.cos(h)*off;S.z=ROAD.Z[bk]+Math.sin(h)*off;S.h=h;S.vx=S.vz=0;C.v=0;C.steer=0;C.k=bk;C.y=groundH(S.x,S.z);
+  heli.visible=false;document.body.classList.remove('heli');WK.g.visible=false;PL.parked=null;S.veh='car';S.x=ROAD.X[bk]-Math.cos(h)*off;S.z=ROAD.Z[bk]+Math.sin(h)*off;S.h=h;S.vx=S.vz=0;C.v=0;C.steer=0;C.k=bk;C.tun=false;C.y=groundH(S.x,S.z);
   ski.visible=false;car.visible=true;plane.visible=false;cam.position.set(S.x-Math.sin(h)*8,C.y+3,S.z-Math.cos(h)*8);$('vehBtn').textContent='Fly seaplane'}
 function toSki(){const s=shore(S.x,S.z);let nx=s.cx-S.x,nz=s.cz-S.z;const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;if(s.inside){nx=-nx;nz=-nz}
   heli.visible=false;document.body.classList.remove('heli');WK.g.visible=false;PL.parked=null;S.veh='ski';place(shore(S.x,S.z).d<-6?{x:S.x,z:S.z}:{x:s.cx+nx*14,z:s.cz+nz*14},shore(S.x,S.z).d<-6?S.h:Math.atan2(nx,nz));car.visible=false;plane.visible=false;ski.visible=true;$('vehBtn').textContent='Drive car'}
@@ -1925,7 +1929,6 @@ const DF={g:new THREE.Group(),wings:[],flap:0};
  {const p=wg.attributes.position,uv=wg.attributes.uv;for(let i=0;i<p.count;i++)uv.setXY(i,p.getX(i)/8,(p.getZ(i)+1.6)/3.2)}
  for(const[z,ph]of[[3.95,0],[2.85,1.6]])for(const s of[-1,1]){const pv=new THREE.Group();pv.position.set(s*.55,2.85,z);DF.g.add(pv);
    const w=new THREE.Mesh(wg,wm);w.scale.x=s;w.renderOrder=2;pv.add(w);DF.wings.push({pv,s,ph,fore:z>3})}}
-window.__heli={HE,DF,get step(){return heliStep}};   // tests
 window.__tex=()=>{const seen=new Set(),by={};scene.traverse(o=>{const ms=o.material?[].concat(o.material):[];let top=o;while(top.parent&&top.parent!==scene)top=top.parent;const k=(top.name||top.type)+(top.visible?'':'(hidden)');
   for(const m of ms)for(const v of Object.values(m))if(v&&v.isTexture&&!seen.has(v)){seen.add(v);const im=v.image;const w=im&&(im.width||im.videoWidth)||0,h=im&&(im.height||im.videoHeight)||0;by[k]=(by[k]||0)+w*h*4*1.33/1e6}});
   return Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,15).map(([k,v])=>k+':'+Math.round(v)).join(' | ')};   // tests
@@ -1984,7 +1987,7 @@ function heliStep(dt,thr,steer,boost){
   const rpm=HE.landed&&up<=0&&HE.v<1?14:42;HE.rotor.rotation.y+=dt*rpm;HE.tail.rotation.x+=dt*rpm*2.2;
   const fast=rpm>20;HE.blur.material.opacity=fast?.16:0;for(const b of HE.rotM)b.visible=!fast||Math.sin(T*30)>-.6;
   S.vx=fx*HE.v;S.vz=fz*HE.v;return{nfx:fx,nfz:fz,boosting}}
-window.__heli={HE,step:(...a)=>heliStep(...a),K};let heliUp=false,heliDn=false;
+window.__heli={HE,DF,step:(...a)=>heliStep(...a),K};let heliUp=false,heliDn=false;
 for(const[id,set]of[['heliUp',v=>heliUp=v],['heliDn',v=>heliDn=v]]){const b=document.getElementById(id);
   b.addEventListener('pointerdown',e=>{set(true);e.preventDefault()});for(const ev of['pointerup','pointercancel','pointerleave'])b.addEventListener(ev,()=>set(false))}
 // is this point inside a building? They are listed as for the car and the walker: look one 30 m cell round the point
@@ -2138,7 +2141,7 @@ function frame(now){
     cam.position.y=Math.max(cam.position.y,Math.max(0,heightAt(cam.position.x,cam.position.z))+3);camLook.set(S.x+fx*30,py+fy*30,S.z+fz*30)}
   else{const k=Math.min(1,dt*(4+spd*.06));cam.position.x+=(tx-cam.position.x)*k;cam.position.z+=(tz-cam.position.z)*k;cam.position.y+=(hgt-cam.position.y)*k;
     if(isCar){const t=camClear(S.x,S.z,cam.position.x,cam.position.z);if(t<1){cam.position.x=S.x+(cam.position.x-S.x)*t;cam.position.z=S.z+(cam.position.z-S.z)*t;cam.position.y=Math.max(cam.position.y,baseY+2.6)}
-      if(!isWalk&&C.y<heightAt(S.x,S.z)-3)cam.position.y=Math.min(Math.max(cam.position.y,baseY+1.6),baseY+3);   // in a tunnel: stay under its roof, not on the hill above
+      if(!isWalk&&(C.tun||C.y<heightAt(S.x,S.z)-3))cam.position.y=Math.min(Math.max(cam.position.y,baseY+1.6),baseY+3);   // in a tunnel: stay under its roof, not on the hill above
       else cam.position.y=Math.max(cam.position.y,groundH(cam.position.x,cam.position.z)+1.2)}
     camLook.set(S.x+nfx*7,baseY+(isCar?1.1:1.6),S.z+nfz*7)}
   if(S.shake>0){S.shake=Math.max(0,S.shake-dt*2.5);cam.position.x+=(Math.random()-.5)*S.shake;cam.position.y+=(Math.random()-.5)*S.shake}

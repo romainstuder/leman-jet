@@ -13,7 +13,7 @@ Run from the repository root. It:
      so you can fly or drive there over real hills;
   4. picks the start points from the official data: a main street for the car, open squares for walking and for the
      helicopter (at least 15–18 m from any building), and a spot on Lake Geneva when the town is on its shore
-     (other lakes are not water in the game, so inland towns start the seaplane in the air and have no jet ski);
+     (only Lake Geneva is looked for: other towns, even on a lake, start the seaplane in the air and have no jet ski);
   5. writes them to data/starts.json, which index.html reads at start;
   6. runs tools/mapextract/merge.py and node tools/bake.js (skip with --no-bake).
 
