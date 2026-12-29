@@ -51,6 +51,8 @@ button:focus-visible{outline:3px solid #ffd24a;outline-offset:2px}
 body.heli .hv{display:block}body.viewing .hv,body.snow .hv{display:none!important}
 @media (pointer:fine){body.heli #vehBtn{bottom:calc(160px + env(safe-area-inset-bottom))}}
 #heliBtn{background:#1f4e8c;color:#fff}
+#drakeBtn{background:linear-gradient(120deg,#160c0c,#4a0f0c 55%,#a8300c);color:#fff}
+body.heli .hv#fireBtn{display:none}body.heli.drake .hv#fireBtn{display:block}#fireBtn{right:calc(194px + env(safe-area-inset-right));bottom:calc(57px + env(safe-area-inset-bottom));background:#b8390c;font-size:14px!important}
 #dragonBtn{background:linear-gradient(120deg,#0f5b5e,#1e7f6a 45%,#2b5f8f);color:#fff}
 body.viewing #vehBtn{display:none!important}
 @media (max-width:640px){#tc{top:calc(168px + env(safe-area-inset-top));width:calc(100% - 20px)}#map{width:112px;height:84px}#spd{font-size:34px}#tl{min-width:104px}#btns{top:calc(108px + env(safe-area-inset-top))}}
@@ -65,7 +67,7 @@ body.viewing #vehBtn{display:none!important}
 <div id="pad"></div><div id="base"></div><div id="knob"></div>
 <div id="cartMenu" role="dialog" aria-label="Mine cart"><div class="big" id="cartBox">Ride the mine cart<small>Downhill all the way, on rails and through the tunnels</small><div id="cartRuns"><button data-r="0" disabled>Les Pléiades<i>to Vevey</i></button><button data-r="1" disabled>Chamby<i>to Vevey</i></button><button data-r="2" disabled>Jaman<i>to Montreux</i></button></div></div></div>
 <div id="hint">Drag here to steer · up = throttle</div>
-<button id="boost">BOOST</button><button class="hv" id="heliUp" aria-label="Climb">▲</button><button class="hv" id="heliDn" aria-label="Descend">▼</button>
+<button id="boost">BOOST</button><button class="hv" id="heliUp" aria-label="Climb">▲</button><button class="hv" id="heliDn" aria-label="Descend">▼</button><button class="hv" id="fireBtn" aria-label="Breathe fire">FIRE</button>
 
 <style>
 #menu{position:fixed;inset:0;z-index:10;display:flex;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(6,38,58,.15),rgba(6,38,58,.72))}
@@ -119,6 +121,7 @@ body.viewing #view{display:block}
 <button class="big" id="planeBtn" disabled>Fly the seaplane<small id="planeTxt">Take off from the lake</small></button>
 <button class="big" id="heliBtn" disabled>Fly the helicopter<small id="heliTxt">Hover, climb, 5 to 1000 km/h</small></button>
 <button class="big" id="dragonBtn" disabled>Fly the dragonfly<small id="dragonTxt">Hovers, up to 1500 km/h</small></button>
+<button class="big" id="drakeBtn" disabled>Fly the dragon<small id="drakeTxt">B breathes fire, up to 1500 km/h</small></button>
 <button class="big" id="srBtn" disabled>Fly the SR-71 Blackbird<small id="srTxt">Up to 3529.6 km/h (Mach 3.3) and 25 900 m high</small></button>
 <button class="big" id="carBtn" disabled>Drive the supercar<small id="carTxt">Start in town</small></button>
 <button class="big" id="walkBtn" disabled>Walk<small id="walkTxt">Explore on foot</small></button>
@@ -711,7 +714,7 @@ function buildTowns(){
       const w=9+rnd()*12,dpt=9+rnd()*12,hh=t.tall&&s.d<2500?8+rnd()*26:6+rnd()*8;
       list.push([x,h-.5,z,w,hh,dpt,rnd()*Math.PI]);placed++;}
   }
-  for(const b of list){const k=ROAD.key(Math.floor(b[0]/30),Math.floor(b[2]/30));if(!HOUSES.has(k))HOUSES.set(k,[]);HOUSES.get(k).push({x:b[0],z:b[2],r:Math.max(b[3],b[5])*.62})}
+  for(const b of list){const k=ROAD.key(Math.floor(b[0]/30),Math.floor(b[2]/30));if(!HOUSES.has(k))HOUSES.set(k,[]);HOUSES.get(k).push({x:b[0],z:b[2],r:Math.max(b[3],b[5])*.62,box:b})}
   const box=new THREE.BoxGeometry(1,1,1);box.translate(0,.5,0);
   const roof=new THREE.ConeGeometry(.75,.55,4);roof.rotateY(Math.PI/4);roof.translate(0,.275,0);
   const walls=new THREE.InstancedMesh(box,new THREE.MeshLambertMaterial({name:'bld_box'}),list.length);
@@ -1531,7 +1534,7 @@ function toCar(near){let bk=0,bd=1e18;for(let k=0;k<ROAD.m;k++){if(ROAD.CL[k]===
   ski.visible=false;car.visible=true;plane.visible=false;cam.position.set(S.x-Math.sin(h)*8,C.y+3,S.z-Math.cos(h)*8);$('vehBtn').textContent='Fly seaplane'}
 function toSki(){const s=shore(S.x,S.z);let nx=s.cx-S.x,nz=s.cz-S.z;const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;if(s.inside){nx=-nx;nz=-nz}
   heli.visible=false;document.body.classList.remove('heli');WK.g.visible=false;PL.parked=null;S.veh='ski';place(shore(S.x,S.z).d<-6?{x:S.x,z:S.z}:{x:s.cx+nx*14,z:s.cz+nz*14},shore(S.x,S.z).d<-6?S.h:Math.atan2(nx,nz));car.visible=false;plane.visible=false;ski.visible=true;$('vehBtn').textContent='Drive car'}
-function switchVeh(){if(S.mode==='snow'){SNOW.toggleView();return}if(S.mode!=='free')return;if(S.veh==='cart'){startWalk({x:S.x+Math.cos(S.h)*2.6,z:S.z-Math.sin(S.h)*2.6},S.h);msg('On foot<small>Press O for another run</small>',2.5);return}if(S.veh==='car'){SR.kind('sea');toPlane(false);msg('Seaplane<small>Stick up to climb · left/right to bank · BOOST for full power</small>',3)}else if(S.veh==='plane'&&PL.kind==='sr71'){SR.kind('sea');toSki();msg('Jet ski',1)}else if(S.veh==='plane'){toHeli(null,undefined,PL.air);msg('Helicopter<small>E / ▲ up · Q / ▼ down · W faster · BOOST to 1000 km/h</small>',3)}else if(S.veh==='heli'&&HE.kind==='heli'){toHeli(null,undefined,!HE.landed,'dragon');msg('Dragonfly<small>E / ▲ up · Q / ▼ down · W faster · BOOST to 1500 km/h, wings fold back</small>',3)}else if(S.veh==='heli'){SR.kind('sr71');toPlane(false);msg('SR-71 Blackbird<small>Stick up to climb · hold BOOST for 3529.6 km/h</small>',3)}else{toCar(S);msg('On the road<small>Real OpenStreetMap roads · C or the button to swap</small>',2.2)}}
+function switchVeh(){if(S.mode==='snow'){SNOW.toggleView();return}if(S.mode!=='free')return;if(S.veh==='cart'){startWalk({x:S.x+Math.cos(S.h)*2.6,z:S.z-Math.sin(S.h)*2.6},S.h);msg('On foot<small>Press O for another run</small>',2.5);return}if(S.veh==='car'){SR.kind('sea');toPlane(false);msg('Seaplane<small>Stick up to climb · left/right to bank · BOOST for full power</small>',3)}else if(S.veh==='plane'&&PL.kind==='sr71'){SR.kind('sea');toSki();msg('Jet ski',1)}else if(S.veh==='plane'){toHeli(null,undefined,PL.air);msg('Helicopter<small>E / ▲ up · Q / ▼ down · W faster · BOOST to 1000 km/h</small>',3)}else if(S.veh==='heli'&&HE.kind==='heli'){toHeli(null,undefined,!HE.landed,'dragon');msg('Dragonfly<small>E / ▲ up · Q / ▼ down · W faster · BOOST to 1500 km/h, wings fold back</small>',3)}else if(S.veh==='heli'&&HE.kind==='dragon'){toHeli(null,undefined,!HE.landed,'drake');msg('Dragon<small>E / ▲ up · Q / ▼ down · W faster · hold B or FIRE to burn what lies ahead</small>',3)}else if(S.veh==='heli'){SR.kind('sr71');toPlane(false);msg('SR-71 Blackbird<small>Stick up to climb · hold BOOST for 3529.6 km/h</small>',3)}else{toCar(S);msg('On the road<small>Real OpenStreetMap roads · C or the button to swap</small>',2.2)}}
 function reset(){
   if(S.mode==='snow'){SNOW.reset();return}
   if(S.veh==='car'){toCar(S);return}
@@ -1736,7 +1739,7 @@ function setCity(c){CITY=c;try{localStorage.setItem('leman-city',c)}catch(e){}co
   for(const b of document.querySelectorAll('#cities button'))b.classList.toggle('on',b.dataset.c===c);
   $('freeTxt').textContent=C_.t.free+(C_.water?'':' · pick Genève, Lausanne or Montreux to ride');$('free').disabled=!C_.water||!window.__ready;$('planeTxt').textContent=C_.t.plane+' · fly to the Alps or the Rhône valley';$('carTxt').textContent=C_.t.car+' · real roads, swap vehicle any time';$('walkTxt').textContent=C_.t.walk+' · on foot';$('heliTxt').textContent=(C_.t.heli||'Lift off from '+C_.t.walk.split(' and ')[0].replace(/^Grand-Rue/,'the Grand-Rue'))+' · hover, or up to 1000 km/h';
   $('srTxt').textContent=(C_.runway?'Take off from the runway':'Starts in the air over '+C_.name)+' · up to 3529.6 km/h (Mach 3.3) and 25 900 m high';
-  $('dragonTxt').textContent=(C_.t.heli||'Lift off from '+C_.t.walk.split(' and ')[0].replace(/^Grand-Rue/,'the Grand-Rue')).replace(/^Lift off/,'Take off')+' · lands on ground or water · up to 1500 km/h'}
+  $('dragonTxt').textContent=(C_.t.heli||'Lift off from '+C_.t.walk.split(' and ')[0].replace(/^Grand-Rue/,'the Grand-Rue')).replace(/^Lift off/,'Take off')+' · lands on ground or water · up to 1500 km/h';$('drakeTxt').textContent='Flies like the dragonfly, up to 1500 km/h · B breathes fire'}
 for(const b of document.querySelectorAll('#cities button'))b.onclick=()=>setCity(b.dataset.c);
 // ---------- start map: the region, the start towns, and a point of your own chosen with a tap ----------
 function pickCity(x,z){   // a start anywhere: the jet ski on the nearest water (if the lake is within 6 km), the car on the nearest road
@@ -1929,6 +1932,160 @@ const DF={g:new THREE.Group(),wings:[],flap:0};
  {const p=wg.attributes.position,uv=wg.attributes.uv;for(let i=0;i<p.count;i++)uv.setXY(i,p.getX(i)/8,(p.getZ(i)+1.6)/3.2)}
  for(const[z,ph]of[[3.95,0],[2.85,1.6]])for(const s of[-1,1]){const pv=new THREE.Group();pv.position.set(s*.55,2.85,z);DF.g.add(pv);
    const w=new THREE.Mesh(wg,wm);w.scale.x=s;w.renderOrder=2;pv.add(w);DF.wings.push({pv,s,ph,fore:z>3})}}
+// ---------- the dragon: a black, two-legged, bat-winged beast (about 26 m long, 29 m across the wings). It flies exactly
+// like the dragonfly, up to 1500 km/h, and breathes fire (B, or the FIRE button): see FIRE below
+const DK={g:new THREE.Group(),wings:[],legs:[],flap:0,fold:0,open:0,aim:0,t:uniform(0)};
+{DK.g.visible=false;heli.add(DK.g);
+ const rnd_=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(4711);
+ // scales, drawn once: overlapping plates, charcoal with a red sheen
+ const tx=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#0b090a';x.fillRect(0,0,256,256);
+   for(let j=17;j>=-1;j--)for(let i=-1;i<17;i++){const px=i*16+(j&1?8:0),py=j*16,l=20+rnd_()*22,g=x.createRadialGradient(px+8,py+4,1,px+8,py+8,13);g.addColorStop(0,`rgb(${l+26|0},${l+4|0},${l+4|0})`);g.addColorStop(.75,`rgb(${l*.8|0},${l*.6|0},${l*.62|0})`);g.addColorStop(1,'#060505');x.fillStyle=g;x.beginPath();x.ellipse(px+8,py+8,9,12,0,0,7);x.fill()}
+   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t})();
+ // the tail sways, more towards its tip
+ const sway=()=>{const p=positionLocal,k=float(-3).sub(p.z).max(0).div(12.5);return p.add(vec3(sin(DK.t.mul(1.5).add(p.z.mul(.2))).mul(k.pow(1.6)).mul(1.9),sin(DK.t.mul(1.1).add(p.z.mul(.16))).mul(k.pow(1.6)).mul(.7),0))};
+ const skin=new THREE.MeshStandardNodeMaterial({map:tx,bumpMap:tx,bumpScale:2.5,roughness:.5,metalness:.25}),skinT=skin.clone();skinT.positionNode=sway();
+ const horn=new THREE.MeshStandardNodeMaterial({color:0x2b2422,roughness:.45,metalness:.1,side:THREE.DoubleSide}),hornT=horn.clone();hornT.positionNode=sway();
+ const web=new THREE.MeshStandardNodeMaterial({roughness:.75,side:THREE.DoubleSide});web.colorNode=mix(vec3(.10,.018,.014),vec3(.028,.012,.012),mx_noise_float(positionLocal.mul(.9)).mul(.5).add(.5));web.emissiveNode=vec3(.02,.002,.001);
+ const eye=new THREE.MeshBasicNodeMaterial();eye.colorNode=vec3(3,1.3,.12);
+ const maw=new THREE.MeshBasicNodeMaterial({side:THREE.DoubleSide});DK.glow=uniform(0);maw.colorNode=mix(vec3(.05,.008,.006),vec3(5,2,.35),DK.glow);
+ const put=(geo,mat,p=DK.g,x=0,y=0,z=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;p.add(m);return m};
+ // a skin over rings: [x, y, z, half width, half height], smoothed
+ const loft=(R_,seg=16,sub=5,rep=1)=>{const c=new THREE.CatmullRomCurve3(R_.map(r=>new THREE.Vector3(r[0],r[1],r[2]))),n=(R_.length-1)*sub,P_=[],U=[],I=[];
+   for(let i=0;i<=n;i++){const u=i/n*(R_.length-1),k=Math.min(R_.length-2,Math.floor(u)),f=u-k,e=f*f*(3-2*f),p=c.getPoint(i/n),t=c.getTangent(i/n),w=R_[k][3]+(R_[k+1][3]-R_[k][3])*e,h=R_[k][4]+(R_[k+1][4]-R_[k][4])*e,l=Math.hypot(t.y,t.z)||1;
+     for(let j=0;j<=seg;j++){const a=j/seg*Math.PI*2,s=Math.sin(a)*h;P_.push(p.x+Math.cos(a)*w,p.y+s*Math.abs(t.z)/l,p.z-s*t.y/l*Math.sign(t.z||1));U.push(j/seg*3,i/sub*rep);if(i&&j){const q=i*(seg+1)+j;I.push(q,q-1,q-seg-2,q,q-seg-2,q-seg-1)}}}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P_,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();return g};
+ skin.side=skinT.side=THREE.DoubleSide;
+ const SP=[[0,6.75,10.4,.55,.55],[0,6.45,9,.66,.72],[0,5.4,7.4,.78,.88],[0,4.3,5.6,1.05,1.15],[0,3.75,3.4,1.65,1.6],[0,3.6,1,1.75,1.75],[0,3.5,-1.6,1.35,1.4],[0,3.4,-4.2,.95,1],[0,3.3,-7,.62,.66],[0,3.35,-10,.38,.42],[0,3.6,-13,.21,.24],[0,3.9,-15.6,.05,.06]];
+ put(loft(SP,20,5,.8),skinT).name='Dragon body';
+ // a crest of blades from the neck to the tail, and a barb at its tip
+ {const c=new THREE.CatmullRomCurve3(SP.map(r=>new THREE.Vector3(r[0],r[1],r[2]))),P_=[],n=46;
+  for(let i=1;i<n;i++){const u=i/n,k=u*(SP.length-1),a=Math.floor(k),f=k-a,r=SP[a][4]+(SP[a+1][4]-SP[a][4])*f,p=c.getPoint(u),t=c.getTangent(u),ny=Math.abs(t.z),nz=t.y,h=.35+.75*Math.min(1,r)*(i%2?1:.7),b=.34,B=[p.x,p.y+ny*r*.9,p.z+nz*r*.9],tip=[0,B[1]+ny*h,B[2]+nz*h-h*.75],
+    A1=[.1,B[1],B[2]],A2=[-.1,B[1],B[2]],F=[0,B[1]-t.y*b*-1,B[2]+b],Z=[0,B[1],B[2]-b];P_.push(...F,...A1,...tip,...A1,...Z,...tip,...Z,...A2,...tip,...A2,...F,...tip)}
+  P_.push(0,3.9,-15.2,.55,4,-16.1,0,3.95,-17.2, 0,3.9,-15.2,-.55,4,-16.1,0,3.95,-17.2);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P_,3));g.computeVertexNormals();put(g,hornT)}
+ // head: skull, jaw that opens, two pairs of horns swept back, teeth, burning eyes
+ const H=DK.head=new THREE.Group();H.position.set(0,6.85,10.3);DK.g.add(H);
+ put(loft([[0,-.1,-.7,.5,.5],[0,.16,.2,.86,.62],[0,.14,1.1,.7,.48],[0,.05,2,.5,.32],[0,.03,2.9,.4,.27],[0,-.05,3.5,.12,.1]],16,4,.5),skin,H);
+ const J_=DK.jaw=new THREE.Group();J_.position.set(0,-.28,.35);H.add(J_);
+ put(loft([[0,-.05,-.3,.5,.2],[0,-.08,.9,.52,.19],[0,-.03,1.9,.38,.14],[0,.02,2.8,.2,.09],[0,.04,3.05,.05,.04]],14,3,.5),skin,J_);
+ {const g=new THREE.CircleGeometry(.36,14);const m=put(g,maw,H,0,-.12,.75);m.castShadow=false}
+ for(const s of[-1,1]){put(new THREE.SphereGeometry(.13,12,10),eye,H,s*.63,.36,.95).castShadow=false;
+   put(loft([[s*.42,.55,.1,.2,.2],[s*.62,.95,-.8,.16,.16],[s*.85,1.2,-1.8,.1,.1],[s*.8,1.65,-2.8,.02,.02]],8,4),horn,H);
+   put(loft([[s*.7,.1,-.1,.14,.14],[s*1.05,.15,-.9,.1,.1],[s*1.2,.35,-1.7,.015,.015]],8,3),horn,H);
+   for(let i=0;i<6;i++){const z=1.1+i*.38,w=.56-i*.05,c1=put(new THREE.ConeGeometry(.045,.24,6),horn,H,s*w*.8,-.2,z);c1.rotation.x=Math.PI;put(new THREE.ConeGeometry(.04,.2,6),horn,J_,s*w*.66,.16,z-.4)}}
+ // hind legs: they hang to stand on, and tuck back in flight
+ const rod=(a,b,r0,r1,mat,p)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),L=A.distanceTo(B),m=put(new THREE.CylinderGeometry(r1,r0,L,9),mat,p);m.position.copy(A).add(B).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.sub(A).normalize());return m};
+ for(const s of[-1,1]){const l=new THREE.Group();l.position.set(s*1.25,3.1,-1);DK.g.add(l);DK.legs.push(l);
+   rod([0,.3,0],[s*.55,-1.35,1],.72,.4,skin,l);rod([s*.55,-1.35,1],[s*.6,-2.75,-.25],.4,.2,skin,l);
+   for(const[dx,dz]of[[-.45,1],[0,1.25],[.45,1],[0,-.7]]){rod([s*.6,-2.75,-.25],[s*.6+dx,-2.98,-.25+dz],.2,.13,skin,l);rod([s*.6+dx,-2.98,-.25+dz],[s*.6+dx*1.35,-3.08,-.25+dz*1.4],.12,.01,horn,l)}}
+ // wings: an arm and a hand, hinged at the shoulder and the wrist; the membrane hangs in scallops between the fingers
+ const skinWeb=P_=>{const sh=new THREE.Shape();P_.forEach((p,i)=>{if(!i)sh.moveTo(p[0],-p[1]);else if(p.length===4)sh.quadraticCurveTo(p[2],-p[3],p[0],-p[1]);else sh.lineTo(p[0],-p[1])});const g=new THREE.ShapeGeometry(sh,8);g.rotateX(-Math.PI/2);return g};   // x along the span, z forward
+ for(const s of[-1,1]){const side=new THREE.Group();side.position.set(s*1.1,4.5,3);side.scale.x=s;DK.g.add(side);const arm=new THREE.Group(),hand=new THREE.Group();side.add(arm);hand.position.set(5.6,0,.9);arm.add(hand);
+   put(skinWeb([[0,.5],[2.6,-.1],[5.6,.9],[5.6,-6],[-.4,-7,2.8,-4.6]]),web,arm);
+   put(skinWeb([[0,0],[8.4,-1.7],[7,-5,6.6,-3.1],[4,-7.1,5,-5.2],[0,-6.9,2,-5.6]]),web,hand);
+   rod([0,0,.5],[2.6,.12,-.1],.42,.27,skin,arm);rod([2.6,.12,-.1],[5.6,0,.9],.27,.2,skin,arm);rod([5.6,0,.9],[5.7,.35,2],.14,.01,horn,arm);
+   for(const[x,z,r]of[[8.4,-1.7,.17],[7,-5,.13],[4,-7.1,.12],[.05,-6.9,.12]])rod([0,0,0],[x,.02,z],r,.025,skin,hand);DK.wings.push({arm,hand})}}
+function drakePose(dt,up){const kmh=Math.abs(HE.v)*3.6,rest=HE.landed&&up<=0&&kmh<1,k=Math.min(1,dt*3),fold=rest?0:Math.min(1,Math.max(0,(kmh-900)/550));
+  DK.rest=(DK.rest||0)+((rest?1:0)-(DK.rest||0))*k;DK.fold+=(fold-DK.fold)*k;DK.flap+=dt*(kmh<150?1.25:.75)*Math.PI*2*(1-DK.fold);DK.t.value=T;
+  const amp=(kmh<150?.62:.34)*(1-DK.fold)*(1-DK.rest),a=Math.sin(DK.flap),b=Math.sin(DK.flap-1.1);
+  for(const w of DK.wings){w.arm.rotation.set(0,.62*DK.fold+.55*DK.rest,.14+amp*a+.5*DK.rest,'YXZ');w.hand.rotation.set(0,1.05*DK.fold+1.75*DK.rest,amp*.85*b-.1-.35*DK.rest,'YXZ')}
+  for(const l of DK.legs)l.rotation.x+=((HE.landed?0:1.15)-l.rotation.x)*k;
+  DK.g.position.y=HE.landed?0:-a*amp*.9;   // each beat lifts the body
+  const on=FIRE.on;DK.open+=((on?1:0)-DK.open)*Math.min(1,dt*9);DK.jaw.rotation.x=.08+.62*DK.open;DK.glow.value=DK.open*(.8+.2*Math.sin(T*40));
+  DK.head.rotation.x+=((on?FIRE.aim*.75:.12)-DK.head.rotation.x)*Math.min(1,dt*6);DK.head.position.x=0}
+// ---------- dragon fire: it flies from the jaws to whatever is in its way. Land and houses catch fire and go on burning and
+// smoking for as long as the page is open (the oldest fires go out past MAX of them); houses are charred, the ground scorched, the water steams
+const FIRE=(()=>{
+  const MAX=LITE?160:360,NF=LITE?8:12,NS=LITE?8:14,NB=LITE?160:320,NG=600,NC=400,GR=7,fT=uniform(0),V3=new THREE.Vector3();
+  const st={on:false,aim:0,touch:false,fires:[],houses:0,get lit(){return st.fires.length}};
+  const noiseT=(()=>{const N=128,d=new Uint8Array(N*N*4),h=(i,j,s)=>{const v=Math.sin(i*127.1+j*311.7+s*74.7)*43758.5453;return v-Math.floor(v)};   // clouds that tile
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){let v=0,a=.5;for(const f of[4,8,16,32]){const u=x*f/N,w=y*f/N,i=Math.floor(u),j=Math.floor(w),e=(u-i)**2*(3-2*(u-i)),g=(w-j)**2*(3-2*(w-j)),q=(a_,b_)=>h(a_%f,b_%f,f);v+=a*((q(i,j)*(1-e)+q(i+1,j)*e)*(1-g)+(q(i,j+1)*(1-e)+q(i+1,j+1)*e)*g);a/=2}
+      const o=(y*N+x)*4;d[o]=d[o+1]=d[o+2]=v/.94*255;d[o+3]=255}
+    const t=new THREE.DataTexture(d,N,N);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t})();
+  const attr=(n,k=4)=>{const a=new THREE.InstancedBufferAttribute(new Float32Array(n*k),k);a.setUsage(THREE.DynamicDrawUsage);return a},IN=TSL.instancedBufferAttribute,VY=TSL.varying;
+  // alphaTest: photo mode's extra passes would show the empty corners of each square
+  const cloud=(n,name,order)=>{const A=attr(n),B=attr(n),m=new THREE.SpriteNodeMaterial({transparent:true,depthWrite:false,alphaTest:.03});const s=new THREE.Sprite(m);s.count=n;s.frustumCulled=false;s.visible=false;s.name=name;s.renderOrder=order;scene.add(s);return{A,B,m,s,a:IN(A),b:IN(B)}};
+  const tongue=(seed,heat,fade)=>{const u=tuv(),n=texture(noiseT,vec2(u.x.mul(.55).add(seed),u.y.mul(.45).sub(fT.mul(.9)).add(seed.mul(3)))).r,x=u.x.sub(.5).mul(2).mul(u.y.mul(.9).add(1.2)),y=max(u.y.sub(.36).mul(1.9),float(.36).sub(u.y).mul(3.4)),
+    k=smoothstep(.05,.55,float(1.1).sub(length(vec2(x,y))).add(n.sub(.5).mul(.95))),c=mix(vec3(1.5,.16,.015),mix(vec3(3,.8,.06),vec3(4,2.1,.45),smoothstep(.65,1,k)),smoothstep(.0,.6,k.mul(heat)));return[c,k.mul(fade)]};
+  const puff=seed=>{const u=tuv(),r=length(u.sub(.5)).mul(2),n=texture(noiseT,u.mul(.6).add(vec2(seed.mul(7),seed.mul(3).sub(fT.mul(.02))))).r;return[smoothstep(0,.5,float(1).sub(r).mul(1.35).add(n.sub(.5).mul(.85))),n]};
+  // standing flames: each tongue rises, shrinks and starts again, all on the graphics card. A: place and radius; B: seed, lit at, height, smoke
+  const F=cloud(MAX*NF,'Flames',6),Sm=cloud(MAX*NS,'Smoke',5),Br=cloud(NB,'Dragon breath',7),Gl=cloud(MAX,'Fire glow',4);
+  // at night each fire lights the air round it
+  Gl.m.blending=THREE.AdditiveBlending;Gl.m.positionNode=Gl.a.xyz.add(vec3(0,4,0));Gl.m.scaleNode=Gl.a.w.mul(12);Gl.m.opacityNode=float(1).sub(length(tuv().sub(.5)).mul(2)).max(0).pow(.5);Gl.m.colorNode=vec3(1,.33,.06).mul(float(1).sub(length(tuv().sub(.5)).mul(2)).max(0).pow(1.5)).mul(NIGHTu).mul(VY(sin(fT.mul(9).add(Gl.b.x.mul(40))).mul(.08).add(.42).mul(smoothstep(0,4,fT.sub(Gl.b.y)))));
+  {const s=F.b.x,c=fT.mul(s.mul(.5).add(.65)).add(s.mul(17)),t=fract(c),g=smoothstep(0,4,fT.sub(F.b.y)),a=s.mul(377).add(floor(c).mul(2.4)),R1=fract(s.mul(91.7)).sqrt().mul(F.a.w).mul(float(1).sub(t.mul(.6)));
+   F.m.positionNode=F.a.xyz.add(vec3(cos(a).mul(R1).add(t.mul(t).mul(1.3)),t.mul(F.b.z).mul(g),sin(a).mul(R1)));const w=F.a.w.mul(.95).mul(float(1.25).sub(t)).mul(g);F.m.scaleNode=vec2(w,w.mul(1.9));
+   const[co,al]=tongue(VY(fract(s.mul(53))),VY(float(1.25).sub(t)),VY(smoothstep(0,.15,t).mul(smoothstep(1,.55,t))));F.m.colorNode=co;F.m.opacityNode=al.mul(.92)}
+  {const s=Sm.b.x,c=fT.mul(.038).add(s.mul(9)),t=fract(c),age=fT.sub(Sm.b.y).mul(.038),a=s.mul(211).add(floor(c));
+   Sm.m.positionNode=Sm.a.xyz.add(vec3(cos(a).mul(Sm.a.w).mul(.5).add(t.pow(1.35).mul(90)),t.mul(210).add(Sm.b.z.mul(.45)),sin(a).mul(Sm.a.w).mul(.5).add(t.pow(1.35).mul(38))));Sm.m.scaleNode=Sm.a.w.mul(1.1).add(t.mul(52)).mul(step(.01,Sm.a.w));
+   const[k,n]=puff(VY(fract(s.mul(31)))),tv=VY(t),al=VY(smoothstep(0,.07,t).mul(float(1).sub(t).pow(.9)).mul(age.sub(t).mul(25).clamp(0,1)).mul(Sm.b.w));
+   Sm.m.colorNode=mix(vec3(.022,.02,.02),vec3(.12,.115,.11),tv.mul(.8).add(n.mul(.3))).mul(float(1).sub(NIGHTu.mul(.86))).add(vec3(.9,.26,.04).mul(smoothstep(.12,0,tv)).mul(.55));Sm.m.opacityNode=k.mul(al).mul(.95)}
+  // the breath: A: place and size; B: age 0..1, seed, 1 = steam
+  {const[co,al]=tongue(VY(Br.b.y),VY(float(1.5).sub(Br.b.x.mul(1.1))),VY(smoothstep(1,.6,Br.b.x))),[k,n]=puff(VY(Br.b.y)),steam=VY(Br.b.z);Br.m.positionNode=Br.a.xyz;Br.m.scaleNode=Br.a.w;Br.m.rotationNode=Br.b.y.mul(6.28);
+   Br.m.colorNode=mix(co,vec3(.75,.78,.8).mul(n.mul(.4).add(.6)).mul(float(1).sub(NIGHTu.mul(.85))),steam);Br.m.opacityNode=mix(al.mul(.8),k.mul(.35).mul(VY(float(1).sub(Br.b.x))),steam)}
+  // scorched ground: patches laid on the terrain, all in one mesh, embers glowing in them
+  const gg=new THREE.BufferGeometry(),NV=GR*GR,gp=new THREE.BufferAttribute(new Float32Array(NG*NV*3),3),gu=new THREE.BufferAttribute(new Float32Array(NG*NV*2),2),gb=new THREE.BufferAttribute(new Float32Array(NG*NV*2),2);
+  {const I=[];for(let q=0;q<NG;q++)for(let j=0;j<GR-1;j++)for(let i=0;i<GR-1;i++){const a=q*NV+j*GR+i;I.push(a,a+GR,a+1,a+1,a+GR,a+GR+1)}gg.setIndex(I);gg.setAttribute('position',gp);gg.setAttribute('uv',gu);gg.setAttribute('lit',gb)}
+  const gm=new THREE.MeshBasicNodeMaterial({transparent:true,depthWrite:false,alphaTest:.03,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6});
+  {const l=attribute('lit','vec2'),u=tuv(),n=texture(noiseT,u.mul(.7).add(l.y)).r,n2=texture(noiseT,u.mul(2.3).add(l.y).add(fT.mul(.01))).r,r=length(u.sub(.5)).mul(2),k=smoothstep(0,.45,float(1).sub(r).add(n.sub(.5).mul(.8)));
+   gm.colorNode=vec3(.012,.01,.009).add(vec3(1.7,.32,.03).mul(smoothstep(.6,.78,n2)).mul(float(1).sub(r).max(0)).mul(NIGHTu.mul(.8).add(.35)));gm.opacityNode=k.mul(.9).mul(smoothstep(0,3,fT.sub(l.x)))}
+  const ground=new THREE.Mesh(gg,gm);ground.frustumCulled=false;ground.visible=false;ground.name='Scorched ground';ground.renderOrder=1;scene.add(ground);
+  let gi=0,fi=0,bi=0,emit=0;
+  const upd=(a,from,n)=>{a.addUpdateRange(from*a.itemSize,n*a.itemSize);a.needsUpdate=true};
+  function scorch(x,z,r){const q=gi++%NG,s=Math.random()*9;for(let j=0;j<GR;j++)for(let i=0;i<GR;i++){const o=q*NV+j*GR+i,u=i/(GR-1),v=j/(GR-1),X=x+(u-.5)*2*r,Z=z+(v-.5)*2*r;gp.setXYZ(o,X,Math.max(heightAt(X,Z),waterLevel(X,Z)-.5)+.28,Z);gu.setXY(o,u,v);gb.setXY(o,T,s)}
+    upd(gp,q*NV,NV);upd(gu,q*NV,NV);upd(gb,q*NV,NV);ground.visible=true}
+  // one seat of fire: r its radius, h how high the flames go, smoke how thick the smoke is
+  function light(x,y,z,r,h,smoke){const q=fi++%MAX;st.fires[q]={x,y,z,r};
+    for(const[C_,n,sm]of[[F,NF,1],[Sm,NS,smoke],[Gl,1,1]]){for(let i=0;i<n;i++){C_.A.setXYZW(q*n+i,x,y,z,r);C_.B.setXYZW(q*n+i,(i+Math.random())/n,T+(C_===F?Math.random()*2:0),h,sm)}upd(C_.A,q*n,n);upd(C_.B,q*n,n);C_.s.visible=true}}
+  // ----- houses
+  const houseH=o=>{if(o.box)return o.box[4]+o.box[3]*.25;if(!o.b)return 12;const rs=GVA_RESTYLE.find(z=>Math.hypot(o.x-z.c[0],o.z-z.c[1])<z.r);return rs?Math.max(rs.h*.7,Math.min(rs.h*1.3,o.b.h>=6?o.b.h:rs.h)):o.b.h};
+  function houseAt(x,z){const i0=Math.floor(x/30),j0=Math.floor(z/30);for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++)for(const o of HOUSES.get(ROAD.key(i,j))||[]){const d=Math.hypot(o.x-x,o.z-z);if(d<o.r*(o.p?1:.85)&&(!o.p||inPolyF(o.p,x,z)))return o}return null}
+  const cm=new THREE.MeshBasicNodeMaterial({transparent:true,depthWrite:false,alphaTest:.03,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),chars=[];
+  {const l=attribute('lit','vec2'),p=positionWorld,n=texture(noiseT,vec2(p.x.add(p.z).mul(.045),p.y.mul(.07))).r,e=texture(noiseT,vec2(p.x.sub(p.z).mul(.11),p.y.mul(.13).sub(fT.mul(.04)))).r;
+   cm.colorNode=vec3(.014,.012,.011).add(vec3(2.6,.55,.05).mul(smoothstep(.6,.74,e)).mul(.55));cm.opacityNode=smoothstep(.12,.5,n.add(l.y.mul(.35))).mul(.94).mul(smoothstep(1,9,fT.sub(l.x)))}
+  // soot over a house: its own walls and roof, a hand's breadth further out
+  function char(o){let p=o.p,h=houseH(o),roof=0,cx=o.x,cz=o.z,base=1e9;
+    if(o.box){const[x,y,z,w,hh,d,a]=o.box,c=Math.cos(a),s=Math.sin(a);p=[];for(const[u,v]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const X=u*w/2,Z=v*d/2;p.push(x+X*c+Z*s,z-X*s+Z*c)}base=y;h=hh;roof=w*.5}
+    if(!p)return;const n=p.length/2;if(!o.box){for(let i=0;i<n;i++)base=Math.min(base,heightAt(p[2*i],p[2*i+1]));const real=inReal(o.x,o.z);if(real)h*=.8;else if(h<13&&!GVA_RESTYLE.some(z=>Math.hypot(o.x-z.c[0],o.z-z.c[1])<z.r))roof=Math.min(6.5,(o.r-1)*.5);else roof=real?0:-1}
+    const P_=[],top=base+h;let ar=0;for(let i=0;i<n;i++){const j=(i+1)%n;ar+=p[2*i]*p[2*j+1]-p[2*j]*p[2*i+1]}const sg=ar>0?1:-1;
+    for(let i=0;i<n;i++){const j=(i+1)%n,dx=p[2*j]-p[2*i],dz=p[2*j+1]-p[2*i+1],l=Math.hypot(dx,dz)||1,nx=dz/l*.16*sg,nz=-dx/l*.16*sg,ax=p[2*i]+nx-cx,az=p[2*i+1]+nz-cz,bx=p[2*j]+nx-cx,bz=p[2*j+1]+nz-cz;
+      P_.push(ax,base-.8,az,bx,base-.8,bz,bx,top,bz,ax,base-.8,az,bx,top,bz,ax,top,az);
+      if(roof>0){const ex=(x,z)=>{const L=Math.hypot(x,z)||1;return[x+x/L*.95,z+z/L*.95]},[a1,a2]=ex(ax,az),[b1,b2]=ex(bx,bz);P_.push(a1,top-.1,a2,b1,top-.1,b2,0,top+roof+.25,0)}}
+    if(roof===-1){const v=[];for(let i=0;i<n;i++)v.push(new THREE.Vector2(p[2*i]-cx,p[2*i+1]-cz));for(const t of THREE.ShapeUtils.triangulateShape(v,[]))for(const k of t)P_.push(v[k].x,top+.15,v[k].y)}
+    const g=new THREE.BufferGeometry(),m=P_.length/3,L=new Float32Array(m*2);for(let i=0;i<m;i++){L[2*i]=T;L[2*i+1]=1-Math.min(1,Math.max(0,(P_[3*i+1]-base)/(h+4)))*.3}
+    g.setAttribute('position',new THREE.Float32BufferAttribute(P_,3));g.setAttribute('lit',new THREE.BufferAttribute(L,2));const me=new THREE.Mesh(g,cm);me.position.set(cx,0,cz);me.renderOrder=1;me.name='Charred house';scene.add(me);chars.push(me);
+    if(chars.length>NC){const old=chars.shift();scene.remove(old);old.geometry.dispose()}}
+  function burnHouse(o){if(o.lit&&T-o.lit<1e9)return;o.lit=Math.max(T,1e-3);st.houses++;const h=houseH(o),y=(o.box?o.box[1]:heightAt(o.x,o.z))+h,n=Math.min(6,Math.max(2,Math.round(o.r/5))),r=Math.min(5.5,1.4+o.r*.28);
+    for(let i=0;i<n;i++){let x=o.x,z=o.z;for(let k=0;k<14;k++){const a=Math.random()*6.283,d=Math.sqrt(Math.random())*o.r*.8,u=o.x+Math.sin(a)*d,v=o.z+Math.cos(a)*d;if(o.p?inPolyF(o.p,u,v):d<o.r*.6){x=u;z=v;break}}
+      light(x,y-1.2-(i%2)*h*.35,z,r,7+r*1.5,1)}
+    scorch(o.x,o.z,Math.min(40,o.r*1.25));char(o)}
+  function burn(x,z){if(waterLevel(x,z)>heightAt(x,z)+.05||shore(x,z).d<0){for(let i=0;i<3;i++)spawn(x+(Math.random()-.5)*8,waterLevel(x,z)+1,z+(Math.random()-.5)*8,0,9+Math.random()*6,0,2.4,1);return'water'}
+    const o=houseAt(x,z);if(o){burnHouse(o);return'house'}
+    for(const f of st.fires)if((f.x-x)**2+(f.z-z)**2<64)return'lit';
+    const r=2.6+Math.random()*1.8;light(x,heightAt(x,z)-.2,z,r,5+r,.75);scorch(x,z,r*3.4);return'land'}
+  // the nearest open ground to p, wide enough for the wings and for the view from behind (heading h)
+  function clearing(p,h){const free=(x,z)=>{if(shore(x,z).d<12||waterLevel(x,z)>heightAt(x,z))return false;for(let a=0;a<12;a++)for(const d of[6,14])if(houseAt(x+Math.sin(a*.5236)*d,z+Math.cos(a*.5236)*d))return false;return !houseAt(x-Math.sin(h)*20,z-Math.cos(h)*20)&&!houseAt(x-Math.sin(h)*26,z-Math.cos(h)*26)};
+    for(let d=0;d<700;d+=8)for(let k=0,n=Math.max(1,Math.round(d*.7));k<n;k++){const a=k/n*6.2832,x=p.x+Math.sin(a)*d,z=p.z+Math.cos(a)*d;if(free(x,z))return{x,z}}return p}
+  // ----- the breath
+  const P=[];for(let i=0;i<NB;i++)P.push({t:1,l:1,x:0,y:-999,z:0,vx:0,vy:0,vz:0,s:0,k:0});const due=[];
+  function spawn(x,y,z,vx,vy,vz,l,k){const p=P[bi++%NB];p.x=x;p.y=y;p.z=z;p.vx=vx;p.vy=vy;p.vz=vz;p.t=0;p.l=l;p.s=Math.random();p.k=k;p.d=0}
+  let src=null,vol=null;
+  function sound(on){if(!ac)return;try{if(!src&&on){const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);let v=0;for(let i=0;i<d.length;i++){v=v*.97+(Math.random()*2-1)*.03;d[i]=v*9+(Math.random()*2-1)*.12}
+      src=ac.createBufferSource();src.buffer=b;src.loop=true;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=900;vol=ac.createGain();vol.gain.value=0;src.connect(f);f.connect(vol);vol.connect(ac.destination);src.start()}
+    if(vol)vol.gain.setTargetAtTime(on&&!muted?VOL*.5:0,ac.currentTime,on?.05:.18)}catch(e){}}
+  const SPEED=190,REACH=2.3;   // metres and seconds: how fast and how long the fire flies
+  function update(dt){fT.value=T;const on=S.mode==='free'&&S.veh==='heli'&&HE.kind==='drake'&&!!(K.KeyB||st.touch);if(on!==st.on)sound(on);st.on=on;
+    if(on){const up=Math.max(0,HE.y-heliGround(S.x,S.z));st.aim=Math.min(1.2,.09+up/150);   // the higher it flies, the steeper it aims
+      heli.updateMatrixWorld();V3.set(0,-.25,2.6);DK.head.localToWorld(V3);const ca=Math.cos(st.aim),sa=Math.sin(st.aim),hx=Math.sin(S.h),hz=Math.cos(S.h),wx=hx*ca*SPEED+S.vx,wy=-sa*SPEED+HE.vy,wz=hz*ca*SPEED+S.vz;
+      let hit=REACH;for(let t=.02;t<REACH;t+=.02){const x=V3.x+wx*t,y=V3.y+wy*t,z=V3.z+wz*t;if(y<Math.max(heightAt(x,z),waterLevel(x,z))){hit=t;break}if(y<heightAt(x,z)+60){const o=houseAt(x,z);if(o&&y<heightAt(o.x,o.z)+houseH(o)){hit=t;break}}}
+      if(hit<REACH){const j=()=>(Math.random()-.5)*(3+hit*7);due.push([T+hit,V3.x+wx*hit+hx*1.5+j(),V3.z+wz*hit+hz*1.5+j()])}
+      else if(up>200&&T-(st.warn||-9)>5){st.warn=T;msg('Too high<small>The flames die out before the ground · Q or ▼ to go down</small>',1.6)}
+      emit+=dt*(LITE?75:150);while(emit>=1){emit--;const f=Math.random()*dt,sp=.07*SPEED,q=()=>(Math.random()-.5)*sp;spawn(V3.x+wx*f,V3.y+wy*f,V3.z+wz*f,wx+q(),wy+q(),wz+q(),hit*(.92+Math.random()*.12),0)}}
+    for(let i=due.length-1;i>=0;i--)if(T>=due[i][0]){const[,x,z]=due[i];due.splice(i,1);st.last=burn(x,z)}
+    Gl.s.visible=st.fires.length>0&&NIGHTu.value>.02;
+    let any=false;for(let i=0;i<NB;i++){const p=P[i];if(p.t>=1){if(p.s>=0){Br.A.setW(i,0);p.s=-1}continue}any=true;p.t+=dt/p.l;p.d+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;Br.A.setXYZW(i,p.x,p.y,p.z,p.t>=1?0:p.k?5+p.d*7:.9+p.d*15);Br.B.setXYZW(i,Math.min(1,p.t),Math.max(0,p.s),p.k,0)}
+    if(any||Br.s.visible){Br.A.needsUpdate=Br.B.needsUpdate=true;Br.s.visible=any}}
+  return Object.assign(st,{update,burn,clearing,houseAt,houseH,chars})})();
+window.__fire=FIRE;
 window.__tex=()=>{const seen=new Set(),by={};scene.traverse(o=>{const ms=o.material?[].concat(o.material):[];let top=o;while(top.parent&&top.parent!==scene)top=top.parent;const k=(top.name||top.type)+(top.visible?'':'(hidden)');
   for(const m of ms)for(const v of Object.values(m))if(v&&v.isTexture&&!seen.has(v)){seen.add(v);const im=v.image;const w=im&&(im.width||im.videoWidth)||0,h=im&&(im.height||im.videoHeight)||0;by[k]=(by[k]||0)+w*h*4*1.33/1e6}});
   return Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,15).map(([k,v])=>k+':'+Math.round(v)).join(' | ')};   // tests
@@ -1941,12 +2098,12 @@ function dragonWings(dt,up){
   const amp=idle?0:(kmh<150?.55:.22)*(1-fold),hz=idle?0:kmh<150?7:3.5;DF.flap+=dt*hz*Math.PI*2;
   for(const w of DF.wings){const sweep=fold*(w.fore?1.38:1.48);   // radians back; the hind pair tucks a little further
     w.pv.rotation.set(0,-w.s*sweep,0,'YXZ');w.pv.rotateZ(w.s*((idle?.05:.22)+fold*.06+amp*Math.sin(DF.flap+w.ph)))}}   // wings raised in a shallow V, so you see them from behind
-const HE_MIN=5/3.6,HEK={heli:{cruise:300/3.6,boost:1000/3.6,climb:60,climbB:140,name:'Helicopter'},dragon:{cruise:420/3.6,boost:1500/3.6,climb:75,climbB:220,name:'Dragonfly'}};
+const HE_MIN=5/3.6,HEK={heli:{cruise:300/3.6,boost:1000/3.6,climb:60,climbB:140,name:'Helicopter'},dragon:{cruise:420/3.6,boost:1500/3.6,climb:75,climbB:220,name:'Dragonfly'}};HEK.drake={...HEK.dragon,name:'Dragon'};   // the dragon flies as the dragonfly does
 HE.kind='heli';
 function toHeli(p,h,inAir,kind=HE.kind){
-  HE.kind=kind;hbody.visible=kind==='heli';DF.g.visible=kind==='dragon';
-  WK.g.visible=false;PL.parked=null;S.veh='heli';ski.visible=car.visible=plane.visible=false;heli.visible=true;document.body.classList.add('heli');$('vehBtn').textContent=kind==='heli'?'Dragonfly':'Blackbird';
-  if(p){S.x=p.x;S.z=p.z}if(h!==undefined)S.h=h;
+  HE.kind=kind;hbody.visible=kind==='heli';DF.g.visible=kind==='dragon';DK.g.visible=kind==='drake';document.body.classList.toggle('drake',kind==='drake');
+  WK.g.visible=false;PL.parked=null;S.veh='heli';ski.visible=car.visible=plane.visible=false;heli.visible=true;document.body.classList.add('heli');$('vehBtn').textContent=kind==='heli'?'Dragonfly':kind==='dragon'?'Dragon':'Blackbird';
+  if(h!==undefined)S.h=h;if(p&&kind==='drake'&&!inAir)p=FIRE.clearing(p,S.h);if(p){S.x=p.x;S.z=p.z}
   const g=heliGround(S.x,S.z);HE.y=inAir?Math.max(HE.y,g+120):g;HE.landed=!inAir;HE.v=HE.sp=inAir?Math.min(Math.hypot(S.vx,S.vz),HEK[kind].cruise):0;HE.vy=0;HE.pitch=HE.roll=0;S.vx=S.vz=0;
   cam.position.set(S.x-Math.sin(S.h)*16,HE.y+6,S.z-Math.cos(S.h)*16)}
 const heliGround=(x,z)=>Math.max(heightAt(x,z),waterLevel(x,z));
@@ -1982,13 +2139,13 @@ function heliStep(dt,thr,steer,boost){
   const ptgt=-Math.min(.32,Math.max(-.15,HE.v/400+(HE.sp-HE.v)/120)),rtgt=HE.landed?0:steer*Math.min(.55,.15+Math.abs(HE.v)/90);
   HE.pitch+=(ptgt-HE.pitch)*Math.min(1,dt*3);HE.roll+=(rtgt-HE.roll)*Math.min(1,dt*3);
   heli.position.set(S.x,HE.y+(HE.landed?0:Math.sin(T*2.1)*.05),S.z);heli.rotation.set(0,S.h,0);hbody.rotation.set(-HE.pitch,0,HE.roll,'YXZ');
-  if(HE.kind==='dragon'){DF.g.rotation.set(-HE.pitch,0,HE.roll,'YXZ');dragonWings(dt,up);
+  if(HE.kind!=='heli'){if(HE.kind==='drake'){DK.g.rotation.set(-HE.pitch,0,HE.roll,'YXZ');drakePose(dt,up)}else{DF.g.rotation.set(-HE.pitch,0,HE.roll,'YXZ');dragonWings(dt,up)}
     const mach=Math.abs(HE.v)*3.6>1235;if(mach&&!HE.mach){S.shake=Math.max(S.shake||0,.9);sonicBang();msg('Sonic boom!<small>Faster than sound · wings folded back</small>',1.8)}HE.mach=mach}
   const rpm=HE.landed&&up<=0&&HE.v<1?14:42;HE.rotor.rotation.y+=dt*rpm;HE.tail.rotation.x+=dt*rpm*2.2;
   const fast=rpm>20;HE.blur.material.opacity=fast?.16:0;for(const b of HE.rotM)b.visible=!fast||Math.sin(T*30)>-.6;
   S.vx=fx*HE.v;S.vz=fz*HE.v;return{nfx:fx,nfz:fz,boosting}}
 window.__heli={HE,DF,step:(...a)=>heliStep(...a),K};let heliUp=false,heliDn=false;
-for(const[id,set]of[['heliUp',v=>heliUp=v],['heliDn',v=>heliDn=v]]){const b=document.getElementById(id);
+for(const[id,set]of[['heliUp',v=>heliUp=v],['heliDn',v=>heliDn=v],['fireBtn',v=>FIRE.touch=v]]){const b=document.getElementById(id);
   b.addEventListener('pointerdown',e=>{set(true);e.preventDefault()});for(const ev of['pointerup','pointercancel','pointerleave'])b.addEventListener(ev,()=>set(false))}
 // is this point inside a building? They are listed as for the car and the walker: look one 30 m cell round the point
 function inHouse(x,z){const i0=Math.floor(x/30),j0=Math.floor(z/30);for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++)for(const o of HOUSES.get(ROAD.key(i,j))||[])if(Math.hypot(o.x-x,o.z-z)<o.r&&(!o.p||inPolyF(o.p,x,z)))return true;return false}
@@ -2137,7 +2294,7 @@ function frame(now){
     cam.position.set(tg.x+Math.sin(OV.az)*ce*OV.dist,Math.max(2,ty+Math.sin(OV.el)*OV.dist),tg.z+Math.cos(OV.az)*ce*OV.dist);camLook.set(tg.x,ty,tg.z)}
   else if(S.mode==='menu'){const a=T*.06;cam.position.set(S.x+Math.sin(a)*(isCar?12:24),baseY+(isCar?4:7),S.z+Math.cos(a)*(isCar?12:24));camLook.set(S.x,baseY+(isCar?1:2),S.z)}
   else if(S.veh==='cart')MINE.view(dt);
-  else if(S.veh==='heli'){const b=(HE.kind==='dragon'?24:15)+Math.min(Math.abs(HE.v),280)*.05,py=heli.position.y+(HE.kind==='dragon'?4:2.5),cx=S.x-nfx*b,cz=S.z-nfz*b,cy=py+(HE.kind==='dragon'?9:4)+Math.min(Math.abs(HE.v),280)*.012,k=Math.min(1,dt*6);
+  else if(S.veh==='heli'){const b=({heli:15,dragon:24,drake:HE.landed?19:33}[HE.kind])+Math.min(Math.abs(HE.v),280)*.05,py=heli.position.y+({heli:2.5,dragon:4,drake:5}[HE.kind]),cx=S.x-nfx*b,cz=S.z-nfz*b,cy=py+({heli:4,dragon:9,drake:HE.landed?15:10}[HE.kind])+Math.min(Math.abs(HE.v),280)*.012,k=Math.min(1,dt*6);
     cam.position.x+=(cx-cam.position.x)*k;cam.position.z+=(cz-cam.position.z)*k;cam.position.y+=(cy-cam.position.y)*k;
     cam.position.y=Math.max(cam.position.y,heliGround(cam.position.x,cam.position.z)+2);camLook.set(S.x+nfx*12,py,S.z+nfz*12)}
   else if(S.veh==='plane'){const cp=Math.cos(PL.pitch),fx=nfx*cp,fy=Math.sin(PL.pitch),fz=nfz*cp,py=plane.position.y+2;
@@ -3449,16 +3606,16 @@ function buildFeatures(){
   const nearMark=(x,z)=>marks.some(([mx,mz,r])=>Math.hypot(x-mx,z-mz)<r);
   const nearHouse=(x,z)=>{const k=ROAD.key(Math.floor(x/30),Math.floor(z/30)),L=HOUSES.get(k);if(L)for(const o of L)if(Math.hypot(o.x-x,o.z-z)<o.r+6)return true;return false};
   // car and walker look one 30 m cell round themselves: list a footprint in its centre's cell, and in those its walls reach beyond that
-  const BIG=[],solid=(p,x,z,r)=>{const o={x,z,r,p},i0=Math.floor(x/30),j0=Math.floor(z/30),put=(i,j)=>{const k=ROAD.key(i,j);if(!HOUSES.has(k))HOUSES.set(k,[]);HOUSES.get(k).push(o)};put(i0,j0);
+  const BIG=[],solid=(p,x,z,r,b_)=>{const o={x,z,r,p,b:b_},i0=Math.floor(x/30),j0=Math.floor(z/30),put=(i,j)=>{const k=ROAD.key(i,j);if(!HOUSES.has(k))HOUSES.set(k,[]);HOUSES.get(k).push(o)};put(i0,j0);
     let a=1e9,b=-1e9,c=1e9,d=-1e9;for(let i=0;i<p.length;i+=2){a=Math.min(a,p[i]);b=Math.max(b,p[i]);c=Math.min(c,p[i+1]);d=Math.max(d,p[i+1])}
     for(let i=Math.floor(a/30);i<=Math.floor(b/30);i++)for(let j=Math.floor(c/30);j<=Math.floor(d/30);j++)if(Math.abs(i-i0)>1||Math.abs(j-j0)>1){o.w=1;BIG.push([put,i,j])}};
   for(const b of FEAT.buildings){const p=b.p,n=p.length/2;if(n<3)continue;let cx=0,cz=0;for(let i=0;i<n;i++){cx+=p[2*i];cz+=p[2*i+1]}cx/=n;cz/=n;
     if(nearMark(cx,cz))continue;const real=featCovers(cx,cz);if(!real&&(inMTX(cx,cz)||nearHouse(cx,cz)))continue;
     let r=0;for(let i=0;i<n;i++)r=Math.max(r,Math.hypot(p[2*i]-cx,p[2*i+1]-cz));
     if(dorCovers(cx,cz))continue;
-    if(inReal(cx,cz)){solid(p,cx,cz,r+1);continue}
+    if(inReal(cx,cz)){solid(p,cx,cz,r+1,b);continue}
     {const k=Math.floor(cx/3000)*100000+Math.floor(cz/3000);let L=CELLS.get(k);if(!L)CELLS.set(k,L=[]);L.push([b,cx,cz,r])}
-    solid(p,cx,cz,r+1);nb++}
+    solid(p,cx,cz,r+1,b);nb++}
   for(const[put,i,j]of BIG)put(i,j);   // last: nearHouse above must not see them, or it would leave houses out
   // the houses of one square, as few big meshes
   function buildSquare(L){const G=()=>({pos:[],uv:[],idx:[]}),We=G(),Wu=G(),Ws=G(),Wv=G(),Wt=G(),Rf={pos:[],idx:[]},Fl={pos:[],idx:[]};
@@ -3563,9 +3720,9 @@ buildMontreux().then(buildBlonay);buildGeneva();buildDorigny().then(buildCampusL
 buildFeatures();
 // unlit markers, spray and foam keep their true colours under tone mapping
 scene.traverse(o=>{const m=o.material;if(m&&m.isMeshBasicMaterial&&m!==wMat)m.toneMapped=false});
-MINE.lay();LIFE.push(MINE.tick);SQUARES.cut();
+MINE.lay();LIFE.push(MINE.tick,FIRE.update);SQUARES.cut();
 $('load').innerHTML='Rendering with '+BACKEND+(LITE?' · lite mode for Firefox (<a href="?full" style="color:inherit">full quality</a>)':'');window.__ready=true;$('free').disabled=!CITIES[CITY].water;$('raceBtn').disabled=false;$('viewBtn').disabled=false;$('carBtn').disabled=false;$('planeBtn').disabled=false;$('snowBtn').addEventListener('click',()=>SR.kind('sea'),true);document.querySelectorAll('#cartRuns button').forEach(b=>{b.disabled=!MINE.runs[+b.dataset.r];b.onclick=()=>{cartMenu(false);b.blur();if(S.mode==='snow')SNOW.exit();MINE.begin(+b.dataset.r)}});$('srBtn').disabled=false;$('srBtn').onclick=()=>{const c=CITIES[CITY];start('free');srStart(c);msg(c.runway?'SR-71 Blackbird · '+c.name+'<small>Hold BOOST, then stick up at 380 km/h</small>':'SR-71 Blackbird · over '+c.name+'<small>Stick up to climb · hold BOOST for 3529.6 km/h · it lands at Sion airport</small>',4)};$('dragonBtn').disabled=false;$('dragonBtn').onclick=()=>{const c=CITIES[CITY];start('free');toHeli(c.heli||c.walk,c.face??c.rh,false,'dragon');msg('Dragonfly · '+c.name+'<small>E / ▲ to lift off · W faster · BOOST up to 1500 km/h: the wings fold back · lands on ground or water</small>',4)};
-$('heliBtn').disabled=false;$('heliBtn').onclick=()=>{const c=CITIES[CITY];start('free');toHeli(c.heli||c.walk,c.face??c.rh,false,'heli');msg('Helicopter · '+c.name+'<small>E / ▲ to lift off · Q / ▼ down · W faster, S slower · BOOST up to 1000 km/h</small>',4)};$('walkBtn').disabled=false;$('walkBtn').onclick=()=>{const c=CITIES[CITY];start('free');startWalk(c.walk,c.face??c.rh);msg('On foot · '+c.name+'<small>W/S to walk · left/right to turn · Shift or BOOST to run</small>',3)};$('planeBtn').onclick=()=>{const c=CITIES[CITY];start('free');SR.kind('sea');if(c.runway){place(c.runway,c.rwh);toPlane('runway');msg('Seaplane on wheels · '+c.name+'<small>Hold the stick up or BOOST: take off at about 270 km/h</small>',4);return}if(c.water){place(c.water,c.ph);toPlane(true)}else{place(c.walk,c.ph);toPlane(false)}msg(c.water?'Seaplane<small>Hold the stick up or BOOST to take off · left/right to bank</small>':'Seaplane · over '+c.name+'<small>Stick up to climb · left/right to bank · Lake Geneva is '+(()=>{let d=1e9,b=null;for(const k of['geneve','lausanne','montreux']){const w=CITIES[k].water,e=Math.hypot(w.x-S.x,w.z-S.z);if(e<d){d=e;b=w}}const a=Math.atan2(b.x-S.x,-(b.z-S.z))*180/Math.PI,dir=['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round(((a+360)%360)/45)%8];return Math.round(d/1000)+' km '+dir})()+'</small>',3.5)};$('snowBtn').disabled=false;$('snowBtn').onclick=()=>SNOW.enter();
+$('drakeBtn').disabled=false;$('drakeBtn').onclick=()=>{const c=CITIES[CITY];start('free');toHeli(c.heli||c.walk,c.face??c.rh,false,'drake');msg('Dragon · '+c.name+'<small>E / ▲ to take off · W faster · hold B or FIRE to breathe fire</small>',4)};$('heliBtn').disabled=false;$('heliBtn').onclick=()=>{const c=CITIES[CITY];start('free');toHeli(c.heli||c.walk,c.face??c.rh,false,'heli');msg('Helicopter · '+c.name+'<small>E / ▲ to lift off · Q / ▼ down · W faster, S slower · BOOST up to 1000 km/h</small>',4)};$('walkBtn').disabled=false;$('walkBtn').onclick=()=>{const c=CITIES[CITY];start('free');startWalk(c.walk,c.face??c.rh);msg('On foot · '+c.name+'<small>W/S to walk · left/right to turn · Shift or BOOST to run</small>',3)};$('planeBtn').onclick=()=>{const c=CITIES[CITY];start('free');SR.kind('sea');if(c.runway){place(c.runway,c.rwh);toPlane('runway');msg('Seaplane on wheels · '+c.name+'<small>Hold the stick up or BOOST: take off at about 270 km/h</small>',4);return}if(c.water){place(c.water,c.ph);toPlane(true)}else{place(c.walk,c.ph);toPlane(false)}msg(c.water?'Seaplane<small>Hold the stick up or BOOST to take off · left/right to bank</small>':'Seaplane · over '+c.name+'<small>Stick up to climb · left/right to bank · Lake Geneva is '+(()=>{let d=1e9,b=null;for(const k of['geneve','lausanne','montreux']){const w=CITIES[k].water,e=Math.hypot(w.x-S.x,w.z-S.z);if(e<d){d=e;b=w}}const a=Math.atan2(b.x-S.x,-(b.z-S.z))*180/Math.PI,dir=['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round(((a+360)%360)/45)%8];return Math.round(d/1000)+' km '+dir})()+'</small>',3.5)};$('snowBtn').disabled=false;$('snowBtn').onclick=()=>SNOW.enter();
 last=performance.now();R.setAnimationLoop(frame);
 window.SMpick=(x,z)=>SM.pick(x,z);window.__leman={P,shore,CP,TOWNS,JET,heightAt,S,BOATS,FLEET,C,ROAD,toCar,MARINA,NESTLE,RHONE,valley,MTX,BLO,A9S,ROAD2:ROAD,FEAT,GVA};
 }

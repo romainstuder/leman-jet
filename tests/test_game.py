@@ -255,3 +255,65 @@ def test_buoy_counts_at_full_speed_on_slow_frames(page):
         )
         >= 1
     )
+
+
+def test_dragon_flies_as_the_dragonfly(page):
+    click(page, "drakeBtn")
+    assert page.evaluate(STATE) == ["free", "heli"]
+    assert page.evaluate("__heli.HE.kind") == "drake"
+    click(page, "vehBtn")
+    assert page.evaluate("__leman.S.veh") == "plane"  # after the dragon comes the Blackbird
+    click(page, "menuBtn")
+    click(page, "dragonBtn")
+    click(page, "vehBtn")
+    assert page.evaluate("__heli.HE.kind") == "drake"
+
+
+def test_dragon_starts_in_the_open(page):
+    starts = []
+    for i in range(page.evaluate("document.querySelectorAll('#cities button').length")):
+        click(page, "menuBtn")
+        page.evaluate("i => document.querySelectorAll('#cities button')[i].click()", i)
+        click(page, "drakeBtn")
+        starts.append(
+            page.evaluate(
+                """() => {const {S, shore} = __leman; let walls = 0;
+                  for (let a = 0; a < 6.28; a += 0.5)
+                    if (__fire.houseAt(S.x + Math.sin(a) * 12, S.z + Math.cos(a) * 12)) walls++;
+                  return walls === 0 && shore(S.x, S.z).d > 0}"""
+            )
+        )
+    page.evaluate("document.querySelector('#cities button[data-c=montreux]').click()")
+    assert all(starts)
+
+
+def test_dragon_fire_burns_on_without_it(page):
+    click(page, "drakeBtn")
+    page.evaluate("() => {__heli.HE.y += 60; __heli.HE.landed = false}")
+    page.keyboard.down("b")
+    page.wait_for_function("__fire.lit > 0", timeout=20000)
+    page.keyboard.up("b")
+    page.wait_for_function("!__fire.on")
+    page.wait_for_timeout(2500)  # what is in the air still lands
+    lit = page.evaluate("__fire.lit")
+    click(page, "menuBtn")
+    click(page, "carBtn")
+    page.keyboard.down("b")  # only the dragon breathes fire
+    page.wait_for_timeout(1000)
+    page.keyboard.up("b")
+    assert page.evaluate("[__fire.lit, __fire.on]") == [lit, False]
+
+
+def test_what_burns(page):
+    house, twice, water = page.evaluate(
+        """() => {const F = __fire, {S, FEAT} = __leman;
+          const b = FEAT.buildings.find(b => {const o = F.houseAt(b.p[0], b.p[1]); return o && o.p && !o.lit});
+          const o = F.houseAt(b.p[0], b.p[1]), n = F.houses, c = F.chars.length;
+          const r = F.burn(b.p[0], b.p[1]), once = F.houses - n, black = F.chars.length - c;
+          F.burn(b.p[0], b.p[1]);
+          const lit = F.lit, w = F.burn(0, 0);
+          return [[r, once, black], F.houses - n, [w, F.lit - lit]]}"""
+    )
+    assert house == ["house", 1, 1]
+    assert twice == 1
+    assert water == ["water", 0]
