@@ -84,7 +84,9 @@ def dsm_mosaic(e0, n0, e1, n1, res=1.0):
     best = {}
     url = f"{STAC}?bbox={lo0},{la0},{lo1},{la1}&limit=100"
     while url:
-        d = requests.get(url, timeout=30).json()
+        r = requests.get(url, timeout=30)
+        r.raise_for_status()
+        d = r.json()
         for f in d["features"]:
             yr, key = f["id"].split("_")[1], f["id"].split("_")[2]
             href = next((a["href"] for k, a in f["assets"].items() if k.endswith(".tif")), None)
@@ -347,6 +349,8 @@ def main():
         g = list(sp.exterior.coords)[:-1]
         ll = [[LON0 + x / KX, LAT0 - z / KZ] for x, z in g]
         blds.append((ll, g, f["properties"].get("name")))
+    if not blds:
+        sys.exit("no buildings on the map in this square")
     lvs = [TO_LV.transform(*c[:2]) for b in blds for c in b[0]]
     E0, E1 = min(p[0] for p in lvs) - 20, max(p[0] for p in lvs) + 20
     N0, N1 = min(p[1] for p in lvs) - 20, max(p[1] for p in lvs) + 20

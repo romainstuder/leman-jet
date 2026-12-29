@@ -513,7 +513,9 @@ def _geocode(name, near, difflib):
     try:
         r = requests.get(
             "https://api3.geo.admin.ch/rest/services/api/SearchServer", params=q, timeout=15
-        ).json()
+        )
+        r.raise_for_status()
+        r = r.json()
     except Exception as e:
         print("! gazetteer not reachable:", e)
         return []
@@ -552,7 +554,9 @@ def footprints(e0, n0, e1, n1):
                 sr=2056,
                 limit=5000,
             ),
-        ).json()
+        )
+        r.raise_for_status()
+        r = r.json()
     except Exception as e:
         print("! building footprints not reachable:", e)
         return np.zeros((0, 2))

@@ -36,7 +36,9 @@ def place(name):
         "https://api3.geo.admin.ch/rest/services/api/SearchServer",
         params=dict(searchText=name, type="locations", sr=4326, limit=10),
         timeout=20,
-    ).json()["results"]
+    )
+    r.raise_for_status()
+    r = r.json()["results"]
     if not r:
         sys.exit(f'no place called "{name}"')
     a = min(r, key=lambda x: x["attrs"]["origin"] != "gg25")["attrs"]
@@ -51,7 +53,9 @@ def sheets(lv):
     lo1, la1 = Transformer.from_crs(2056, 4326, always_xy=True).transform(e1, n1)
     url = f"{STAC}?bbox={lo0},{la0},{lo1},{la1}&limit=100"
     while url:
-        d = requests.get(url, timeout=30).json()
+        r = requests.get(url, timeout=30)
+        r.raise_for_status()
+        d = r.json()
         for f in d["features"]:
             yr, key = f["id"].split("_")[1], f["id"].split("_")[2]
             href = next(a["href"] for k, a in f["assets"].items() if "_0.1_" in k)

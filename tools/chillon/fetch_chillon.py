@@ -27,14 +27,19 @@ lo1, la1 = TL.transform(e1, n1)
 
 def mosaic(coll, res, pattern):
     d = requests.get(
-        f"https://data.geo.admin.ch/api/stac/v1/collections/{coll}/items?bbox={lo0},{la0},{lo1},{la1}&limit=50"
-    ).json()
+        f"https://data.geo.admin.ch/api/stac/v1/collections/{coll}/items?bbox={lo0},{la0},{lo1},{la1}&limit=50",
+        timeout=60,
+    )
+    d.raise_for_status()
+    d = d.json()
     best = {}
     for f in d["features"]:
         yr, key = f["id"].split("_")[1], f["id"].split("_")[2]
         href = [a["href"] for k, a in f["assets"].items() if pattern in k and k.endswith(".tif")]
         if href and (key not in best or yr > best[key][0]):
             best[key] = (yr, href[0])
+    if not best:
+        sys.exit(f"{coll}: swisstopo has no sheet here")
     W, H = int((e1 - e0) / res), int((n1 - n0) / res)
     out = None
     for key, (yr, href) in best.items():

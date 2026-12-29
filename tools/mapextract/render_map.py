@@ -115,7 +115,9 @@ def find_place(name, feat):
             "https://api3.geo.admin.ch/rest/services/api/SearchServer",
             params=dict(searchText=name, type="locations", sr=4326, limit=5),
             timeout=20,
-        ).json()["results"]
+        )
+        r.raise_for_status()
+        r = r.json()["results"]
         a = min(r, key=lambda r: r["attrs"]["origin"] != "gg25")["attrs"]
         print(f"place: {a['label']} (gazetteer)")
         return P(a["lon"], a["lat"])

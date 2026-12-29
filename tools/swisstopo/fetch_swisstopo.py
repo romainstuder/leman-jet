@@ -57,7 +57,9 @@ def stac_items(coll, bbox_wgs):
         dict(collections=coll, bbox=",".join(map(str, bbox_wgs)), limit=100),
     )
     while url:
-        r = requests.get(url, params=params, timeout=60).json()
+        r = requests.get(url, params=params, timeout=60)
+        r.raise_for_status()
+        r = r.json()
         out += r.get("features", [])
         nxt = [l for l in r.get("links", []) if l.get("rel") == "next"]
         url = nxt[0]["href"] if nxt else None
@@ -511,7 +513,9 @@ def find_place(name):
         "https://api3.geo.admin.ch/rest/services/api/SearchServer",
         params=dict(searchText=q, type="locations", sr=2056, limit=20),
         timeout=20,
-    ).json()["results"]
+    )
+    res.raise_for_status()
+    res = res.json()["results"]
     if not res:
         sys.exit(f'no place found for "{name}"')
     clean = lambda l: (

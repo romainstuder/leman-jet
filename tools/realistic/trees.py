@@ -115,7 +115,9 @@ def ground(e0, n0, e1, n1):
     best = {}
     url = f"{MR.STAC}?bbox={lo0},{la0},{lo1},{la1}&limit=100"
     while url:
-        d = requests.get(url, timeout=30).json()
+        r = requests.get(url, timeout=30)
+        r.raise_for_status()
+        d = r.json()
         for f in d["features"]:
             _, yr, key = f["id"].split("_")[:3]
             href = next(
