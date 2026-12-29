@@ -2023,7 +2023,7 @@ function planeStep(dt,pitchIn,rollIn,boost){
 // coming out of the snowy Pléiades: back onto the lake map in the same spot, heading and speed
 function planeFromSnow(st){const LC=SNOW.LC;
   S.mode='free';S.veh='plane';S.x=LC[0]+st.x;S.z=LC[1]+st.z;S.h=st.h;PL.air=true;PL.v=Math.max(120,st.kmh/.9);PL.pitch=Math.max(-.2,st.pitch);PL.roll=0;PL.cool=true;
-  PL.y=Math.max(st.alt-372,Math.max(0,heightAt(S.x,S.z))+60);ski.visible=false;car.visible=false;plane.visible=true;$('vehBtn').textContent='Jet ski';$('vehBtn').style.display='';$('hint').style.display='';
+  PL.y=Math.max(st.alt-372,Math.max(0,heightAt(S.x,S.z))+60);ski.visible=false;car.visible=false;plane.visible=true;$('vehBtn').textContent=PL.kind==='sr71'?'Jet ski':'Helicopter';$('vehBtn').style.display='';$('hint').style.display='';
   CP.forEach(c=>c.g.visible=false);arrow.visible=false;$('race').style.display='none';
   cam.position.set(S.x-Math.sin(S.h)*22,PL.y+8,S.z-Math.cos(S.h)*22);msg('Back over the lake<small>'+toAlt(PL.y).toLocaleString('en-GB')+' m</small>',2)}
 function frame(now){
