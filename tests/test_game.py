@@ -179,14 +179,18 @@ def test_car_goes_into_a_tunnel_and_stays_there(page):
     )
     page.evaluate(DRIVE, start)
     page.keyboard.down("w")
-    page.wait_for_timeout(5000)  # no steering: its walls lead the car round the bends
+    page.wait_for_function(  # half-way; no steering: its walls lead the car round the bends
+        "([x, z]) => Math.hypot(__leman.S.x - x, __leman.S.z - z) > 300",
+        arg=start[:2],
+        timeout=20000,
+    )
     page.keyboard.up("w")
     depth, away = page.evaluate(
         "([x, z]) => {const {S, C, heightAt} = __leman;"
         " return [heightAt(S.x, S.z) - C.y, Math.hypot(S.x - x, S.z - z)]}",
         start[:2],
     )
-    assert away > 100
+    assert away < 635  # its length
     assert depth > 8
 
 
@@ -211,3 +215,43 @@ def test_fast_car_scraping_a_tunnel_wall_stays_on_the_road(page):
         k,
     )
     assert highest < 2
+
+
+def test_race_clock_keeps_time_when_frames_are_slow(page):
+    click(page, "raceBtn")
+    page.wait_for_function("__leman.S.lock <= 0", timeout=30000)
+    wall, clock = page.evaluate(
+        """() => new Promise(done => {
+          const S = __leman.S, a = S.tRace, t0 = performance.now();
+          const slow = () => {
+            const until = performance.now() + 110;
+            while (performance.now() < until);
+            const t = performance.now() - t0;
+            t < 3000 ? requestAnimationFrame(slow) : requestAnimationFrame(() =>
+              done([(performance.now() - t0) / 1000, S.tRace - a]))};
+          requestAnimationFrame(slow);
+        })"""
+    )
+    assert abs(clock - wall) < 0.5
+
+
+def test_buoy_counts_at_full_speed_on_slow_frames(page):
+    click(page, "raceBtn")
+    page.wait_for_function("__leman.S.lock <= 0", timeout=30000)
+    assert (
+        page.evaluate(
+            """() => new Promise(done => {
+          const S = __leman.S, c = __leman.CP[0], n = __leman.CP[1], l = Math.hypot(n.x - c.x, n.z - c.z);
+          const ux = (n.x - c.x) / l, uz = (n.z - c.z) / l;
+          S.x = c.x - ux * 100; S.z = c.z - uz * 100; S.h = Math.atan2(ux, uz);
+          S.vx = ux * 1400; S.vz = uz * 1400;
+          let i = 0;
+          const slow = () => {
+            const until = performance.now() + 150;
+            while (performance.now() < until);
+            ++i < 5 ? requestAnimationFrame(slow) : done(S.cp)};
+          requestAnimationFrame(slow);
+        })"""
+        )
+        >= 1
+    )

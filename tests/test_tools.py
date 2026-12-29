@@ -113,3 +113,11 @@ def test_no_building_model(tmp_path, monkeypatch, village, answer):
     else:
         assert stop.value.code == 0
         assert (Path("lod2.json").exists(), outline) == (False, "survey")
+
+
+def test_no_matching_file_is_said_so(monkeypatch):
+    import fetch_swisstopo
+
+    monkeypatch.setattr(fetch_swisstopo, "stac_items", lambda coll, bbox: [])
+    with pytest.raises(SystemExit, match="no matching file in some.collection"):
+        fetch_swisstopo.latest_asset("some.collection", [6, 46, 7, 47], lambda k: True)

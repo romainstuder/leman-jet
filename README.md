@@ -48,7 +48,7 @@ uv run playwright install chromium   # once: the browser that plays the game
 uv run pytest
 ```
 
-`tests/test_tools.py` checks the map and castle tools on made-up data; `tests/test_game.py` plays the game in light mode in a headless browser.
+`tests/test_tools.py` checks the map and castle tools on made-up data; `tests/test_game.py` plays the game in light mode in a headless browser. GitHub runs them, and the linters, on every push to `main`.
 
 ## Controls
 

@@ -73,6 +73,7 @@ def latest_asset(coll, bbox_wgs, pick):
         for k, a in it["assets"].items():
             if pick(k):
                 return a["href"]
+    sys.exit(f"swisstopo has no matching file in {coll} for {bbox_wgs}")
 
 
 # ------------------------------------------------------------------------------------------------ terrain

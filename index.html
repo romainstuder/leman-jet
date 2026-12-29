@@ -2037,8 +2037,8 @@ function planeFromSnow(st){const LC=SNOW.LC;
   CP.forEach(c=>c.g.visible=false);arrow.visible=false;$('race').style.display='none';
   cam.position.set(S.x-Math.sin(S.h)*22,PL.y+8,S.z-Math.cos(S.h)*22);msg('Back over the lake<small>'+toAlt(PL.y).toLocaleString('en-GB')+' m</small>',2)}
 function frame(now){
-  const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;T+=dt;
-  if(S.mode==='snow'){SNOW.frame(dt,T);return}
+  const real=Math.min(.25,Math.max(0,(now-last)/1000));last=now;   // a slow frame is caught up with in several steps, so the game and the race clock keep time down to 4 frames a second
+  if(S.mode==='snow'){T+=real;SNOW.frame(real,T);return}
   const playing=S.mode==='free'||S.mode==='race';
   // input
   let thr=0,steer=0,boost=false;
@@ -2047,9 +2047,11 @@ function frame(now){
     if(J.id!==null){thr=Math.max(-1,Math.min(1,-J.y*1.4));steer=Math.max(-1,Math.min(1,J.x*1.25))}
     if(boostTouch&&J.id===null)thr=1;
   }
+  let nfx,nfz,sh,acc=0,boosting=false,onRoad=false,roadK=-1;
+  for(let nT=Math.max(1,Math.ceil(real/.05-1e-6)),iT=0,dt=real/nT;iT<nT;iT++){
+  T+=dt;const px=S.x,pz=S.z;
   if(S.lock>0){S.lock-=dt;const n=Math.ceil(S.lock);msg(S.lock>.2?(n>3?3:n):'GO!',.6);if(S.lock<=0)S.t0=T;thr=steer=0;boost=false}
   // physics
-  let nfx,nfz,sh,acc=0,boosting=false,onRoad=false,roadK=-1;
   if(S.veh==='plane'&&S.mode!=='menu'){const r=planeStep(dt,thr,steer,boost);nfx=r.nfx;nfz=r.nfz;boosting=r.boosting;
     const dP=Math.hypot(S.x-PLM[0],S.z-PLM[1]);if(dP>1700)PL.cool=false;
     if(PL.air&&S.mode==='free'&&!PL.cool&&PL.kind!=='sr71'){if(dP<3000&&dP>1200&&T-(PL.hint||0)>8){PL.hint=T;msg('Les Pléiades ahead<small>Fly over the snow to cross into the mountain</small>',2)}
@@ -2085,7 +2087,14 @@ function frame(now){
     for(const o of SOLID){const dx=S.x-o.x,dz=S.z-o.z,d=Math.hypot(dx,dz),r=o.r+1.6;if(d<r&&d>0){const nx=dx/d,nz=dz/d;S.x=o.x+nx*r;S.z=o.z+nz*r;const into=-(S.vx*nx+S.vz*nz);if(into>0){S.vx+=nx*into*1.5;S.vz+=nz*into*1.5;S.shake=Math.min(1,into/25)}}}
   }
   }
-  const spd=Math.hypot(S.vx,S.vz);
+  if(S.mode==='race'&&S.cp<CP.length){if(S.lock<=0)S.tRace=T-S.t0;
+    const c=CP[S.cp],dx=S.x-px,dz=S.z-pz,t=Math.max(0,Math.min(1,((c.x-px)*dx+(c.z-pz)*dz)/(dx*dx+dz*dz||1)));   // the whole way since the last step counts: at full boost that can be longer than the buoy's circle
+    if(Math.hypot(px+dx*t-c.x,pz+dz*t-c.z)<30){S.cp++;
+      if(S.cp>=CP.length){const t=S.tRace;const nb=!best||t<best;if(nb){best=t;try{localStorage.setItem('lemanjet.best',String(t))}catch(e){}}showBest();
+        msg('Chillon! '+fmt(t)+'<small>'+(nb?'New best time':'Best '+fmt(best))+' · Menu to race again</small>',6);arrow.visible=false}
+      else msg(c.name,1.1);}}
+  }
+  const dt=real,spd=Math.hypot(S.vx,S.vz);
   // pose
   const WL=waterLevel(S.x,S.z);
   if(S.veh==='ski'){const wy=waveY(S.x,S.z,T)+WL,wy2=waveY(S.x+nfx*1.5,S.z+nfz*1.5,T)+WL;
@@ -2094,14 +2103,9 @@ function frame(now){
   S.roll+=((steer*Math.min(1,spd/20)*.42)-S.roll)*Math.min(1,dt*5);
   body.rotation.set(S.pitch+Math.sin(T*9)*.01*Math.min(1,spd/20),0,S.roll);}
   // race logic
-  if(S.mode==='race'&&S.cp<CP.length){
-    if(S.lock<=0)S.tRace=T-S.t0;
+  if(S.mode==='race'){if(S.cp<CP.length){
     const c=CP[S.cp];arrow.position.set(S.x,ski.position.y+4.2,S.z);arrow.lookAt(c.x,ski.position.y+4.2,c.z);
-    CP.forEach((k,i)=>{k.beam.visible=i===S.cp;k.g.children[0].material=ringMat});
-    if(Math.hypot(S.x-c.x,S.z-c.z)<30){S.cp++;
-      if(S.cp>=CP.length){const t=S.tRace;const nb=!best||t<best;if(nb){best=t;try{localStorage.setItem('lemanjet.best',String(t))}catch(e){}}showBest();
-        msg('Chillon! '+fmt(t)+'<small>'+(nb?'New best time':'Best '+fmt(best))+' · Menu to race again</small>',6);arrow.visible=false}
-      else msg(c.name,1.1);}
+    CP.forEach((k,i)=>{k.beam.visible=i===S.cp;k.g.children[0].material=ringMat})}
     $('race').innerHTML=S.cp<CP.length?'Buoy <b>'+(S.cp+1)+'/'+CP.length+'</b> · '+CP[S.cp].name+' · '+fmt(S.tRace):'Finished · <b>'+fmt(S.tRace)+'</b>';
   }
   CP.forEach(c=>{if(c.g.visible)c.g.children[0].rotation.y=0});
@@ -2627,7 +2631,7 @@ function walk(dt,T){
 let locA=0;
 function frame(dt,T){
   if(!built||HK.sink===undefined)return;
-  const r=FL.on?(fly(dt),{onTrack:false}):walk(dt,T);if(S.mode!=='snow')return;cam.lookAt(camLook);
+  let r;for(let n=Math.max(1,Math.ceil(dt/.05-1e-6)),i=0;i<n;i++){r=FL.on?(fly(dt/n),{onTrack:false}):walk(dt/n,T);if(S.mode!=='snow')return}cam.lookAt(camLook);
   const FX=FL.on?FL.x:HK.x,FZ=FL.on?FL.z:HK.z,FY=FL.on?gH(FL.x,FL.z):HK.y;
   treeLOD(FX,FZ);updateLifts(T);updateTrain(dt);
   const sun=MAT.sun;sun.position.set(FX+SUN2.x*400,FY+SUN2.y*400,FZ+SUN2.z*400);sun.target.position.set(FX,FY,FZ);
