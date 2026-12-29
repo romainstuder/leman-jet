@@ -152,3 +152,39 @@ def test_houses_that_touch_let_you_out(page):
     click(page, "carBtn")
     page.evaluate(PLACE, [23812, -8538.1])  # they used to push you to and fro
     assert not page.evaluate(INDOORS)
+
+
+DRIVE = """([x, z, tx, tz, y]) => {
+  const {S, C} = __leman;
+  S.x = x; S.z = z; S.h = Math.atan2(tx - x, tz - z); C.v = 0; C.steer = 0; C.y = y; C.k = -1;
+}"""
+
+
+def test_road_right_beside_a_wall_is_open(page):
+    road = [37972.2, 29526.1, 37967.4, 29517.5]  # along a wall, then through the house
+    click(page, "carBtn")
+    page.evaluate(DRIVE, [*road, page.evaluate("([x, z]) => __leman.heightAt(x, z)", road[:2])])
+    page.keyboard.down("w")
+    page.wait_for_timeout(2000)
+    page.keyboard.up("w")
+    assert page.evaluate("([x, z]) => Math.hypot(__leman.S.x - x, __leman.S.z - z)", road[:2]) > 14
+
+
+def test_car_goes_into_a_tunnel_and_stays_there(page):
+    click(page, "carBtn")
+    start = page.evaluate(
+        "() => {const R = __leman.ROAD; for (let k = 0; k < R.m; k++)"  # the portal at 24553, 4094
+        " if (R.BR[k] === 2 && R.BR[R.PV[k]] !== 2 && Math.hypot(R.X[k] - 24553, R.Z[k] - 4094) < 25)"
+        " {const p = R.PV[k]; return [R.X[p], R.Z[p], R.X[k], R.Z[k], R.Y[p]]}}"
+    )
+    page.evaluate(DRIVE, start)
+    page.keyboard.down("w")
+    page.wait_for_timeout(5000)  # no steering: its walls lead the car round the bends
+    page.keyboard.up("w")
+    depth, away = page.evaluate(
+        "([x, z]) => {const {S, C, heightAt} = __leman;"
+        " return [heightAt(S.x, S.z) - C.y, Math.hypot(S.x - x, S.z - z)]}",
+        start[:2],
+    )
+    assert away > 100
+    assert depth > 8
