@@ -41,6 +41,15 @@ python3.13 build_blonay.py && python3.13 bake_blonay.py   # Blonay castle and vi
 
 Runs on WebGPU where the browser supports it, with an automatic WebGL 2 fallback. Uses [three.js](https://threejs.org) r187 from the jsDelivr CDN.
 
+## Tests
+
+```
+uv run playwright install chromium   # once: the browser that plays the game
+uv run pytest
+```
+
+`tests/test_tools.py` checks the map and castle tools on made-up data; `tests/test_game.py` plays the game in light mode in a headless browser.
+
 ## Controls
 
 - Touch: drag on the left to steer or walk, drag on the right to look, BOOST button.
