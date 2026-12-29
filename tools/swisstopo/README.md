@@ -16,18 +16,18 @@
 ## Use
 
 ```
-python3 -m pip install pyogrio rasterio shapely pyproj numpy requests
-python3 tools/swisstopo/fetch_swisstopo.py riviera                 # preset: Vevey – Villeneuve – Les Pléiades
-python3 tools/swisstopo/fetch_swisstopo.py lavaux --near "Cully" --size 8000
-python3 tools/mapextract/merge.py                                  # -> features.json
+uv run python -m pip install pyogrio rasterio shapely pyproj numpy requests
+uv run python tools/swisstopo/fetch_swisstopo.py riviera                 # preset: Vevey – Villeneuve – Les Pléiades
+uv run python tools/swisstopo/fetch_swisstopo.py lavaux --near "Cully" --size 8000
+uv run python tools/mapextract/merge.py                                  # -> features.json
 node tools/bake.js geo.json . && mv hmap_lake.bin.gz hmap_lake.bin && mv hmap_region.bin.gz hmap_region.bin
 ```
 
 ## Aerial photos on the ground
 
 ```
-python3 tools/swisstopo/fetch_ortho.py dorigny --bbox 6.555,46.513,6.592,46.530     # lon/lat box
-python3 tools/swisstopo/fetch_ortho.py geneve --near "Genève" --size 3000          # or around a place
+uv run python tools/swisstopo/fetch_ortho.py dorigny --bbox 6.555,46.513,6.592,46.530     # lon/lat box
+uv run python tools/swisstopo/fetch_ortho.py geneve --near "Genève" --size 3000          # or around a place
 ```
 
 This reads swisstopo's aerial photos (SWISSIMAGE, 10 cm) straight from the cloud-optimised files, resamples them onto the game
@@ -37,8 +37,8 @@ over the terrain and fades them out at the edge of the area. About 2.5 MB per km
 ## Add a start town anywhere in Switzerland
 
 ```
-python3 tools/swisstopo/add_start.py "Delémont"
-python3 tools/swisstopo/add_start.py "Sion" --size 6000
+uv run python tools/swisstopo/add_start.py "Delémont"
+uv run python tools/swisstopo/add_start.py "Sion" --size 6000
 ```
 
 One command: it finds the place, fetches its detailed area (as above), fetches coarse real terrain (swissALTIRegio, via

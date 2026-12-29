@@ -1,18 +1,20 @@
 [project]
-name = "evosite3d"
+name = "leman-jet"
 version = "0.3"
 requires-python = ">=3.14"
 dependencies = [
-    "numpy>=2.4.3",
+    "numpy==2.6.0",
     "opencv-python-headless",
     "pillow",
     "pyogrio",
     "pyproj",
+    "pytesseract>=0.3.13",
     "rasterio",
     "requests",
+    "scikit-image>=0.26.0",
     "scipy",
     "shapely",
-    "triangle"
+    "triangle",
 ]
 
 [tool.uv.sources]
@@ -29,18 +31,6 @@ dev = [
     "ty>=0.0.101",
 ]
 
-[tool.setuptools.packages.find]
-include = ["lib*"]
-exclude = [
-    "outputs*",
-    "tutorials*",
-    "ncbi_data*",
-    "test_outputs*",
-    "scripts*",
-    "software*",
-    "build*",
-]
-
 [tool.ruff]
 target-version = "py314"
 include = ["*.py", "*.pyi"]
@@ -48,13 +38,17 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I"]
-ignore = ["E501"]
-
-[tool.pytest.ini_options]
-testpaths = ["scripts/tests", "software/tests", "tutorials/tests"]
+ignore = [
+    "E402", # the tools are scripts: some import after setting sys.path or half-way down
+    "E501", # line length is left to the formatter
+    "E731", # short geometry helpers are lambdas
+    "E741", # l, I and O are lengths, images and origins here
+]
 
 [tool.ty.environment]
-# Several scripts run standalone and inject `lib/` onto sys.path at runtime to
-# import `api_utils` as a top-level module. ty can't follow that, so add lib/
-# to the static module search path.
-extra-paths = ["lib"]
+# The tools run as standalone scripts and import their neighbours, so each folder is a search path.
+extra-paths = ["tools/castle", "tools/chillon", "tools/montreux", "tools/realistic", "tools/swisstopo"]
+
+[tool.ty.analysis]
+# These come with Blender, not from PyPI.
+allowed-unresolved-imports = ["bpy", "bpy.**", "bmesh", "bmesh.**", "mathutils", "mathutils.**", "osgeo.**"]

@@ -4,12 +4,12 @@ Turn any Swiss place into the kind of scene Dorigny has: aerial-photo ground, ev
 real roof colour, facades with relief and shine, and people walking the paths.
 
 ```
-python3 tools/realistic/make_realistic.py "Delémont"
-python3 tools/realistic/make_realistic.py "Vevey" --size 2000
+uv run python tools/realistic/make_realistic.py "Delémont"
+uv run python tools/realistic/make_realistic.py "Vevey" --size 2000
 ```
 
 Run it from the repository root, then reload the page. To start there, also run
-`python3 tools/swisstopo/add_start.py "<place>" --no-fetch`.
+`uv run python tools/swisstopo/add_start.py "<place>" --no-fetch`.
 
 ## What it does
 

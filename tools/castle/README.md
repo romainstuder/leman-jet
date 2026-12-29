@@ -16,14 +16,14 @@ It needs Blender (found on the Mac in /Applications, or set `BLENDER=/path/to/bl
 
 ## What it does
 
-0. **Finds the castle** with swisstopo's place search: it looks for a *Historisches Areal* (historic site) of that name,
+0. **Finds the castle** with swisstopo's place search: it looks for a _Historisches Areal_ (historic site) of that name,
    also trying "<town> château", "schloss", "castello", "burg". If the name is not found, give `--lonlat lon,lat`.
 1. **Fetches** swissSURFACE3D (surface with buildings, 0.5 m), swissALTI3D (ground, 0.5 m) and SWISSIMAGE (10 cm aerial
    photo) for a square round it (`--size`, 240 m). The photo is shifted onto the survey; trees are taken out.
 2. **Outline**: where the surface stands 3 m above the ground: the buildings reaching within `--core` metres (25) of the
    point, cut to `--radius` (80), so a town's houses stay out. If nothing is that close (the point is often the middle
    of the castle's grounds), the most massive building near it. swissTLM3D's outlines can sit metres off the walls.
-2b. **swisstopo's building model** (`lod2.py`): swissBUILDINGS3D 3.0 models every Swiss building with its real roofs
+   2b. **swisstopo's building model** (`lod2.py`): swissBUILDINGS3D 3.0 models every Swiss building with its real roofs
    (hips, dormers, pyramids, cones), measured from stereo aerial photos. The map-sheet tile is downloaded into the
    build folder (`sb3d/`, about 20 MB) and the buildings standing on the outline are taken (trees and neighbours stay
    out). If they cover at least 75 % of the surveyed castle, they **are** the castle: steps 3 and 4 are skipped and
@@ -49,11 +49,11 @@ It needs Blender (found on the Mac in /Applications, or set `BLENDER=/path/to/bl
    (`node tools/bake.js`). Skip with `--no-terrain`.
 
 10. **Pictures** (`--render`, or `castle.py <slug> --from render`): the castle in its setting, rendered in Blender
-   (Cycles): 2 km of terrain with the aerial photo, a 3 km horizon, swisstopo's buildings of the town, trees from the
-   survey, the lake, a physical sky and afternoon sun, a light haze. Six views: four round it, one from above and one at
-   eye level from the most open spot 35-150 m from its walls that sees it. `--render quick` (about 2 min),
-   `--render good` (default, 1920x1200), `--render best` (3200x2000, slow). Pictures in `build/castles/<slug>/render/`,
-   all six on `<slug>_all.jpg`. The terrain tiles (about 60 MB) are downloaded once into the same folder.
+    (Cycles): 2 km of terrain with the aerial photo, a 3 km horizon, swisstopo's buildings of the town, trees from the
+    survey, the lake, a physical sky and afternoon sun, a light haze. Six views: four round it, one from above and one at
+    eye level from the most open spot 35-150 m from its walls that sees it. `--render quick` (about 2 min),
+    `--render good` (default, 1920x1200), `--render best` (3200x2000, slow). Pictures in `build/castles/<slug>/render/`,
+    all six on `<slug>_all.jpg`. The terrain tiles (about 60 MB) are downloaded once into the same folder.
 
 ## Villages and towns
 
@@ -122,11 +122,11 @@ Then `castle.py <slug> --from marks` puts them on the model and credits the auth
 
 ## Castles built so far
 
-| slug | castle | notes |
-|---|---|---|
-| chillon | Château de Chillon | covered bridge, Vaud flag, south front and lake side from two Commons photos |
-| aigle | Château d'Aigle | keep, corner towers, real terrain round it (fitted: swisstopo's model lacks the wings' roofs) |
-| blonay | Château de Blonay | swisstopo's model, plaster, Vaud flag, hides the hand-built castle |
-| gruyeres | Château de Gruyères | swisstopo's model, plaster, Fribourg flag |
+| slug     | castle              | notes                                                                                         |
+| -------- | ------------------- | --------------------------------------------------------------------------------------------- |
+| chillon  | Château de Chillon  | covered bridge, Vaud flag, south front and lake side from two Commons photos                  |
+| aigle    | Château d'Aigle     | keep, corner towers, real terrain round it (fitted: swisstopo's model lacks the wings' roofs) |
+| blonay   | Château de Blonay   | swisstopo's model, plaster, Vaud flag, hides the hand-built castle                            |
+| gruyeres | Château de Gruyères | swisstopo's model, plaster, Fribourg flag                                                     |
 
 Data © swisstopo (open government data: swissSURFACE3D, swissALTI3D, SWISSIMAGE, swissBUILDINGS3D 3.0). Photos © their authors, under the licences in `photos.json`.

@@ -6,7 +6,7 @@ Turns a piece of a topographic map (a swisstopo screenshot or scan) into georefe
 
 ```
 brew install tesseract tesseract-lang
-python3 -m pip install -r tools/mapextract/requirements.txt
+uv run python -m pip install -r tools/mapextract/requirements.txt
 ```
 
 ## Use
@@ -15,18 +15,18 @@ python3 -m pip install -r tools/mapextract/requirements.txt
 2. Extract each piece:
 
 ```
-python3 tools/mapextract/mapextract.py maps/source/pleiades.png --near "Les Pléiades"
+uv run python tools/mapextract/mapextract.py maps/source/pleiades.png --near "Les Pléiades"
 ```
 
-   This writes `maps/extracted/<name>.geojson` (WGS84) and `<name>_debug.png`, which shows what was recognised drawn over the map. It also prints a report: metres per pixel, the corner coordinates, how the position was found and what was counted.
+This writes `maps/extracted/<name>.geojson` (WGS84) and `<name>_debug.png`, which shows what was recognised drawn over the map. It also prints a report: metres per pixel, the corner coordinates, how the position was found and what was counted.
 
 3. Merge every extracted piece into the game:
 
 ```
-python3 tools/mapextract/merge.py
+uv run python tools/mapextract/merge.py
 ```
 
-   This writes `features.json`, which `index.html` loads at start if it is there.
+This writes `features.json`, which `index.html` loads at start if it is there.
 
 ## How it works
 
@@ -61,9 +61,9 @@ Give it help:
 ## See what has been processed
 
 ```
-python3 tools/mapextract/render_map.py                              # everything in features.json
-python3 tools/mapextract/render_map.py --near "Genève" --size 4000  # a 4 km square around a place
-python3 tools/mapextract/render_map.py --bbox 6.13,46.19,6.17,46.215 --mpp 0.5 --out maps/rade.png
+uv run python tools/mapextract/render_map.py                              # everything in features.json
+uv run python tools/mapextract/render_map.py --near "Genève" --size 4000  # a 4 km square around a place
+uv run python tools/mapextract/render_map.py --bbox 6.13,46.19,6.17,46.215 --mpp 0.5 --out maps/rade.png
 ```
 
 This draws `features.json` (and the lake shore, border and other roads from `geo.json`) as a flat map PNG in `maps/`:
@@ -73,15 +73,15 @@ Pillow (`pip install pillow`). `--mpp` sets metres per pixel; otherwise the long
 
 ## In the game
 
-| Feature | How it is drawn |
-|---|---|
-| Roads | drivable roads |
-| Paths | narrow gravel tracks (drivable) |
+| Feature   | How it is drawn                                            |
+| --------- | ---------------------------------------------------------- |
+| Roads     | drivable roads                                             |
+| Paths     | narrow gravel tracks (drivable)                            |
 | Buildings | walls and hipped roofs on the terrain, with car collisions |
-| Streams | water ribbons |
-| Lakes | flat water |
-| Forests | trees |
-| Names | floating labels |
+| Streams   | water ribbons                                              |
+| Lakes     | flat water                                                 |
+| Forests   | trees                                                      |
+| Names     | floating labels                                            |
 
 Buildings inside the hand-modelled Montreux zone, or next to existing houses, are skipped. Contours, marsh and spot heights are kept in `features.json` for later use.
 
