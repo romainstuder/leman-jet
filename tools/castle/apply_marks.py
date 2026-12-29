@@ -17,6 +17,7 @@ import shutil
 import struct
 import sys
 
+import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
@@ -36,6 +37,9 @@ BELOW, ABOVE, SIDE = (
     0.4,
 )  # metres of stone kept around each wall: the model's walls go into the lake and up to the roof
 STONE_TILE = 6.0  # the stone texture covers 6 m, as on the rest of the model
+SHADE, LIT = 100, 165  # a photo darker than SHADE (0-255, median) is brought up to LIT
+BLACK = 32  # below this there is no detail left to bring up
+STONE_TINT = np.array([1.06, 1.0, 0.94], np.float32)
 
 plan = json.load(open(os.path.join(SITE, "walls_plan.json")))
 W = {w["id"]: w for w in plan["walls"]}
@@ -305,6 +309,42 @@ for wi, (k, *_) in enumerate(walls):
         max(w["top"] + ABOVE, float(y.max())) if y.size else w["top"] + ABOVE,
     )
 
+
+def lift(part, mask, ppm):
+    """A wall photographed in deep shade would stand nearly black between its sunlit neighbours, as the game lights it
+    once more. Bring it up to the stone's brightness: even out the slow change of light over it, keep the detail."""
+    a = np.asarray(part, np.float32) + 1
+    lum = a @ np.array([0.299, 0.587, 0.114], np.float32)
+    on = np.asarray(mask) > 127
+    if not on.any() or np.median(lum[on]) >= SHADE:
+        return part
+    f = 8 / ppm  # the light, from a copy at 8 px per metre
+    small = cv2.resize(np.log(lum), None, fx=f, fy=f, interpolation=cv2.INTER_AREA)
+    light = cv2.bilateralFilter(cv2.medianBlur(small, 5), -1, 0.45, 12)
+    light = cv2.resize(light, part.size, interpolation=cv2.INTER_LINEAR)
+    gain = np.clip(math.log(LIT) - light, 0, math.log(7))
+    calm = 0.45 * np.minimum(
+        gain / math.log(4), 1
+    )  # the grain of a dark photo grows with it: soften that
+    out = a * np.exp(gain - calm * (np.log(lum) - light))[..., None]
+    tint = np.median(out[on], axis=0)
+    out *= (
+        STONE_TINT * tint.mean() / tint
+    )  # shade is blue-grey: back to the colour of the stone in the sun
+    # towards the foot the photo can be too black to hold any detail: go on with the stone just above, mirrored up and down
+    rows = np.array([np.median(v[o]) if o.any() else 5.0 for v, o in zip(light, on)])
+    black = np.maximum.accumulate(np.clip((math.log(BLACK * 1.5) - rows) / math.log(1.5), 0, 1))
+    band = round(2.4 * ppm)
+    y0 = int(np.argmax(black > 0))
+    if black[-1] > 0 and y0 > band and y0 > len(rows) / 3:
+        d = np.arange(len(rows) - y0) % (2 * band)
+        fill = out[y0 - np.where(d < band, d, 2 * band - 1 - d)]
+        k = black[y0:, None, None]
+        out[y0:] = out[y0:] * (1 - k) + fill * k
+    print(f"  photographed in shade (brightness {np.median(lum[on]):.0f}): lifted")
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+
+
 # ---------- one texture per marked wall
 tex = {}
 for wid in sorted({m["wall"] for m in marks}):
@@ -346,7 +386,7 @@ for wid in sorted({m["wall"] for m in marks}):
         mask = Image.new("L", src.size, 255).transform(
             (bw, bh), Image.Transform.PERSPECTIVE, co, Image.Resampling.BILINEAR
         )
-        im.paste(part, (bx, by), mask)
+        im.paste(lift(part, mask, ppm), (bx, by), mask)
     tex[wid] = (im, ppm)
     print(f"wall {wid}: {w['len']:.1f} m × {w['top'] - w['bot']:.1f} m, {im.width}×{im.height} px")
 if not tex:  # nothing marked: the model as built
