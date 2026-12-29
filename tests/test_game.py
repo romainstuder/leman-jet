@@ -123,3 +123,32 @@ def test_race_start_is_locked(page):
     assert 0 < during[3] < 3.2
     assert during[:3] == pytest.approx(start, abs=0.01)
     assert after != pytest.approx(start[2], abs=0.05)  # and it steers once the race is on
+
+
+PLACE = """([x, z]) => new Promise(done => {
+  const {S, C, heightAt} = __leman;
+  S.x = x; S.z = z; C.v = 0; C.y = heightAt(x, z);
+  setTimeout(() => done(Math.hypot(S.x - x, S.z - z)), 400);
+})"""
+
+
+def test_road_through_a_building_is_open(page):
+    click(page, "carBtn")
+    assert page.evaluate(PLACE, [21886, -7336]) < 0.5  # it used to be thrown 13 m aside
+
+
+INDOORS = """() => {
+  const {S, FEAT} = __leman;
+  return FEAT.buildings.some(({p}) => {
+    let c = false;
+    for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2)
+      if (p[i + 1] > S.z !== p[j + 1] > S.z
+          && S.x < (p[j] - p[i]) * (S.z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c;
+    return c});
+}"""
+
+
+def test_houses_that_touch_let_you_out(page):
+    click(page, "carBtn")
+    page.evaluate(PLACE, [23812, -8538.1])  # they used to push you to and fro
+    assert not page.evaluate(INDOORS)

@@ -1426,11 +1426,26 @@ for(const[x,z,f]of[[-.83,1.36,1],[.83,1.36,1],[-.83,-1.36,0],[.83,-1.36,0]]){
 const C={y:2,v:0,steer:0,spin:0,pitch:0,roll:0};
 const HOUSES=new Map();
 // how far along the car→camera line the view stays clear of building footprints (1 = all the way)
-// a big building is also listed in the cells its far wings reach (o.w); there, a road through or under it stays open
 let hitN=0;   // counts the look-ups, so a building listed in several cells is only tested once in each
-const passage=(o,x,z)=>{if(!o.w||Math.abs(Math.floor(x/30)-Math.floor(o.x/30))<2&&Math.abs(Math.floor(z/30)-Math.floor(o.z/30))<2)return false;const q=nearRoad(x,z);return!!q&&q.d<DRV(q.k)};
+// the stretches of road that run through a footprint (an archway, a covered street, a tunnel or a bridge): found once, when first needed
+function roadsThrough(o){if(o.c)return o.c;o.c=[];const p=o.p;let a=1e9,b=-1e9,c=1e9,d=-1e9;for(let i=0;i<p.length;i+=2){a=Math.min(a,p[i]);b=Math.max(b,p[i]);c=Math.min(c,p[i+1]);d=Math.max(d,p[i+1])}
+  for(let i=Math.floor(a/30)-1;i<=Math.floor(b/30)+1;i++)for(let j=Math.floor(c/30)-1;j<=Math.floor(d/30)+1;j++)for(const k of ROAD.H.get(ROAD.key(i,j))||[]){const n=ROAD.NX[k];if(n<0)continue;
+    const x=ROAD.X[k],z=ROAD.Z[k],dx=ROAD.X[n]-x,dz=ROAD.Z[n]-z,m=Math.max(1,Math.ceil(Math.hypot(dx,dz)));let t0=-1,t1=0;for(let q=0;q<=m;q++)if(inPolyF(p,x+dx*q/m,z+dz*q/m)){if(t0<0)t0=q;t1=q}
+    if(t0<0)continue;t0=Math.max(0,t0-1)/m;t1=Math.min(m,t1+1)/m;const cl=ROAD.CL[k];
+    o.c.push({x:x+dx*t0,z:z+dz*t0,dx:dx*(t1-t0),dz:dz*(t1-t0),w:cl===4||cl>=9?2:DRV(k),y:ROAD.BR[k]||ROAD.BR[n]?(ROAD.Y[k]+ROAD.Y[n])/2:NaN})}
+  return o.c}
+const vehY=()=>S.veh==='walk'?WK.y:C.y;
+// push a point out of a building: past the nearest wall, or back onto the road that runs through it; null when it is clear
+function pushOut(o,x,z,m){const q=polyPush(o.p,x,z,m);if(!q)return null;let best=q,bd=Math.hypot(q[0],q[1]);
+  for(const c of roadsThrough(o)){if(c.y===c.y&&Math.abs(vehY()-c.y)>3)continue;   // a tunnel or a bridge is open only to those at its level
+    const t=Math.max(0,Math.min(1,((x-c.x)*c.dx+(z-c.z)*c.dz)/(c.dx*c.dx+c.dz*c.dz||1))),ex=c.x+c.dx*t-x,ez=c.z+c.dz*t-z,d=Math.hypot(ex,ez);if(d<c.w)return null;const over=d-c.w+.05;if(over<bd){bd=over;best=[ex/d*over,ez/d*over]}}
+  return best}
+const housed=(x,z,m,round=true)=>{const i0=Math.floor(x/30),j0=Math.floor(z/30);for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++)for(const o of HOUSES.get(ROAD.key(i,j))||[]){const d=Math.hypot(x-o.x,z-o.z);if(o.p?d<o.r+m&&pushOut(o,x,z,m):round&&d<o.r+m)return true}return false};
+// houses that touch push you into one another: when that leaves you indoors, go to the nearest free spot instead
+function leaveHouses(m){const x=S.x,z=S.z;if(!housed(x,z,.05,false))return;   // the round ones do not count: a car on the road ignores them
+  for(let r=.5;r<160;r+=r<10?.5:2)for(let k=0,n=r<10?24:72;k<n;k++){const a=k*2*Math.PI/n,u=x+Math.sin(a)*r,v=z+Math.cos(a)*r;if(shore(u,v).d<4||housed(u,v,m))continue;S.x=u;S.z=v;return}}
 function camClear(x0,z0,x1,z1){for(let s=1;s<=8;s++){const t=s/8,x=x0+(x1-x0)*t,z=z0+(z1-z0)*t,L=HOUSES.get(ROAD.key(Math.floor(x/30),Math.floor(z/30)));
-    if(L)for(const o of L)if(o.p&&Math.hypot(x-o.x,z-o.z)<o.r&&polyPush(o.p,x,z,.4)&&!passage(o,x,z))return Math.max(.15,(s-1)/8)}return 1}
+    if(L)for(const o of L)if(o.p&&Math.hypot(x-o.x,z-o.z)<o.r&&pushOut(o,x,z,.4))return Math.max(.15,(s-1)/8)}return 1}
 // push a point out of a footprint polygon (inflated by m metres); null when clear
 function polyPush(p,x,z,m){const n=p.length/2;let inside=false,bd=1e9,bx=0,bz=0;
   for(let i=0,j=n-1;i<n;j=i++){const ax=p[2*j],az=p[2*j+1],cx=p[2*i],cz=p[2*i+1];if((az>z)!==(cz>z)&&x<(cx-ax)*(z-az)/(cz-az)+ax)inside=!inside;
@@ -1457,11 +1472,12 @@ function carStep(dt,thr,steer,boost){
     const rr=nearRoad(S.x,S.z),onR=!!(rr&&rr.d<DRV(rr.k));
     {const RV=valley(S.x,S.z);if(RV.d<RV.rw+3&&!onR){let nx=S.x-RV.cx,nz=S.z-RV.cz;const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;S.x=RV.cx+nx*(RV.rw+3);S.z=RV.cz+nz*(RV.rw+3);if(C.v*(fx*nx+fz*nz)<0){S.shake=Math.min(1,Math.abs(C.v)/40);C.v*=.3}}}
     if(sh.d<3&&!onR){let nx=S.x-sh.cx,nz=S.z-sh.cz;const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;if(sh.inside){nx=-nx;nz=-nz}S.x=sh.cx+nx*3;S.z=sh.cz+nz*3;if(C.v*(fx*nx+fz*nz)<0){S.shake=Math.min(1,Math.abs(C.v)/40);C.v*=.3}}
-    const i0=Math.floor(S.x/30),j0=Math.floor(S.z/30);hitN++;
+    const i0=Math.floor(S.x/30),j0=Math.floor(S.z/30);let hit=false;hitN++;
     for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++){const L=HOUSES.get(ROAD.key(i,j));if(L)for(const o of L){const dx=S.x-o.x,dz=S.z-o.z,d=Math.hypot(dx,dz),rr=o.r+1.1;
       if(!o.p&&onR)continue;if(o.w){if(o.q===hitN)continue;o.q=hitN}
-      if(o.p){if(d<rr&&!passage(o,S.x,S.z)){const q=polyPush(o.p,S.x,S.z,1.1);if(q){S.x+=q[0];S.z+=q[1];if(Math.abs(C.v)>8)S.shake=Math.min(1,Math.abs(C.v)/40);C.v*=.4}}continue}
+      if(o.p){if(d<rr){const q=pushOut(o,S.x,S.z,1.1);if(q){hit=true;S.x+=q[0];S.z+=q[1];if(Math.abs(C.v)>8)S.shake=Math.min(1,Math.abs(C.v)/40);C.v*=.4}}continue}
       if(d<rr&&d>0){S.x=o.x+dx/d*rr;S.z=o.z+dz/d*rr;if(Math.abs(C.v)>8)S.shake=Math.min(1,Math.abs(C.v)/40);C.v*=.4}}}
+    if(hit)leaveHouses(1.1);
     for(const o of SOLID){const dx=S.x-o.x,dz=S.z-o.z,d=Math.hypot(dx,dz),rr=o.r+1.2;if(d<rr&&d>0){S.x=o.x+dx/d*rr;S.z=o.z+dz/d*rr;C.v*=.4}}}
   S.vx=fx*C.v;S.vz=fz*C.v;
   const rx=-fz,rz=fx,hf=groundH(S.x+fx*1.4,S.z+fz*1.4),hb=groundH(S.x-fx*1.4,S.z-fz*1.4),hr=groundH(S.x+rx*.9,S.z+rz*.9),hl=groundH(S.x-rx*.9,S.z-rz*.9);
@@ -1814,11 +1830,12 @@ function walkStep(dt,thr,steer,boost){
   let nx=S.x+fx*WK.v*dt,nz=S.z+fz*WK.v*dt;
   if(shore(nx,nz).d<1||(v=>v.d<v.rw+2)(valley(nx,nz))||lakeAt(nx,nz)){nx=S.x;nz=S.z;WK.v=0}                  // the lake and the Rhône stop you
   S.x=nx;S.z=nz;
-  const i0=Math.floor(S.x/30),j0=Math.floor(S.z/30);hitN++;
+  const i0=Math.floor(S.x/30),j0=Math.floor(S.z/30);let hit=false;hitN++;
   for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++){const L=HOUSES.get(ROAD.key(i,j));if(L)for(const o of L){
     if(o.w){if(o.q===hitN)continue;o.q=hitN}
-    if(o.p){if(Math.hypot(S.x-o.x,S.z-o.z)<o.r+.5&&!passage(o,S.x,S.z)){const q=polyPush(o.p,S.x,S.z,.4);if(q){S.x+=q[0];S.z+=q[1]}}}
+    if(o.p){if(Math.hypot(S.x-o.x,S.z-o.z)<o.r+.5){const q=pushOut(o,S.x,S.z,.4);if(q){hit=true;S.x+=q[0];S.z+=q[1]}}}
     else{const dx=S.x-o.x,dz=S.z-o.z,d=Math.hypot(dx,dz),rr=o.r+.4;if(d<rr&&d>0){S.x=o.x+dx/d*rr;S.z=o.z+dz/d*rr}}}}
+  if(hit)leaveHouses(.4);
   const gy=walkGround(S.x,S.z);WK.y+=(gy-WK.y)*Math.min(1,dt*12);
   // stride
   WK.ph+=WK.v*dt*(boost?1.5:2.1);const sw=Math.sin(WK.ph)*Math.min(.7,Math.abs(WK.v)*.12);
