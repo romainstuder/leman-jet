@@ -9,7 +9,7 @@ Open `index.html` through a web server (GitHub Pages works). Opening the file st
 - `geo.json`: shoreline, roads and the Swiss–French border.
 - `hmap.json`, `hmap_lake.bin`, `hmap_region.bin`: terrain height grids (25 m round the lake, 90 m for the wider region), gzip-compressed 16-bit heights decoded in the browser.
 - `features.json` (optional): official swisstopo roads, railways, buildings, streams, forests and names (`tools/swisstopo`), plus anything read from topographic map pieces (`tools/mapextract`).
-- `data/dem_*.json`, `data/dem_*.bin`: real terrain (swissALTI3D) used when baking the height grids with `tools/bake.js`.
+- `data/dem_*.json`, `data/dem_*.bin`: real terrain (swissALTI3D) used when baking the height grids with `tools/bake.js`. Not in the repository, like `maps/extracted/` (the map data behind `features.json`): the game does not need them, only the build tools do. Recreate them with `tools/swisstopo` and `tools/mapextract`.
 - `hmap_*.bin` (the others): finer terrain grids for the towns, valleys and castles listed in `hmap.json`.
 - `montreux.glb`, `blonay.glb`, `geneva.glb`, `dorigny.glb`: hand-built models, made in Blender with ambient occlusion baked in Cycles.
 - `data/starts.json`: the start towns added with `tools/swisstopo/add_start.py`.

@@ -1,6 +1,9 @@
 .DS_Store
 maps/source/
-maps/extracted/*_debug.png
+# build data, too big for git: recreate it with tools/swisstopo and tools/mapextract
+maps/extracted/
+maps/map_*.png
+data/dem_*
 data/cache/
 .idea/
 .venv/
