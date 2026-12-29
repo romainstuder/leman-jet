@@ -19,6 +19,7 @@ Data: swissBUILDINGS3D 3.0 © swisstopo (open data, free use with attribution). 
 import json
 import os
 import pickle
+import shutil
 import sys
 
 from common import HERE, ROOT, site
@@ -37,14 +38,26 @@ if MODE == "planes":
         os.remove("lod2.json")
     print('site.json "roof": "planes" - survey fit only')
     sys.exit(0)
+
+
+def no_model(why):
+    """No model here: a village has nothing else to be built from; a castle is fitted to the survey, without what an earlier run left."""
+    if S.get("area"):
+        sys.exit(f"swissBUILDINGS3D: {why} - a village needs it, stopping")
+    print(f"swissBUILDINGS3D: {why} - survey fit only")
+    if os.path.exists("lod2.json"):
+        os.remove("lod2.json")
+    if os.path.exists("outline_dsm.pkl"):
+        shutil.copyfile("outline_dsm.pkl", "outline.pkl")
+    sys.exit(0)
+
+
 try:
     gdbs, years = gdb3d.tiles(B["e0"], B["n0"], B["e1"], B["n1"], "sb3d")
 except Exception as ex:
-    print("swissBUILDINGS3D: search failed,", ex, "- survey fit only")
-    sys.exit(0)
+    no_model(f"search failed, {ex}")
 if not gdbs:
-    print("swissBUILDINGS3D: no tile here - survey fit only")
-    sys.exit(0)
+    no_model("no tile here")
 
 bbox = (B["e0"], B["n0"], B["e1"], B["n1"])
 bld = {}
