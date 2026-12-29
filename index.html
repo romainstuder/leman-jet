@@ -128,7 +128,7 @@ body.viewing #view{display:block}
 <div id="keys" style="font-size:12px">Map data © OpenStreetMap contributors (ODbL). Terrain, buildings and aerial photos © swisstopo. Border from Lake Geneva Map, mapsgallery.com.<br><span id="credPhotos"></span></div><div id="keys2" style="font-size:13px;color:#56656f;margin-top:6px;line-height:1.5">Phone: drag on the left half to steer and throttle, hold BOOST.<br>Keyboard: W A S D or arrows, Shift or Space to boost, E / Q up and down in the helicopter, C to swap vehicle, R to reset, Esc for menu.</div></div>
 </div></div>
 
-<script>addEventListener('error',e=>{const l=document.getElementById('load');if(l)l.textContent='3D could not start: '+(e.message||'unknown error')});</script>
+<script>addEventListener('error',e=>{if(window.__ready)return;const l=document.getElementById('load');if(l)l.textContent='3D could not start: '+(e.message||'unknown error')});</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three/webgpu';
@@ -379,7 +379,7 @@ const GFX=(()=>{const q=location.search;if(q.includes('standard'))return'standar
   try{const v=localStorage.getItem('leman-gfx');if(v==='photo'||v==='standard')return v}catch(e){}return 'standard'})();   // photo: opt-in while it is being tuned
 const PHOTO=GFX==='photo'&&!LITE;
 {const g=document.getElementById('gfx');if(g){g.innerHTML=(PHOTO?'Graphics: <b>photo</b> (for computers) · ':'Graphics: <b>standard</b> · ')+'<button>'+(PHOTO?'switch to standard':'switch to photo')+'</button>';
-  g.querySelector('button').onclick=()=>{try{localStorage.setItem('leman-gfx',PHOTO?'standard':'photo')}catch(e){}location.replace(location.pathname+location.search.replace(/[?&](photo|standard)\b/g,''))}}}
+  g.querySelector('button').onclick=()=>{try{localStorage.setItem('leman-gfx',PHOTO?'standard':'photo')}catch(e){}const q=location.search.slice(1).split('&').filter(v=>v&&!/^(photo|standard)\b/.test(v)).join('&');location.replace(location.pathname+(q?'?'+q:''))}}}
 const R=new THREE.WebGPURenderer({canvas:cv,antialias:!LITE&&!PHOTO,logarithmicDepthBuffer:!PHOTO&&!location.search.includes("nrd"),reversedDepthBuffer:PHOTO});
 R.setPixelRatio(LITE?1:Math.min(devicePixelRatio,PHOTO?1.5:2));
 R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.6;
@@ -1460,8 +1460,11 @@ for(const[x,z,f]of[[-.83,1.36,1],[.83,1.36,1],[-.83,-1.36,0],[.83,-1.36,0]]){
 const C={y:2,v:0,steer:0,spin:0,pitch:0,roll:0};
 const HOUSES=new Map();
 // how far along the car→camera line the view stays clear of building footprints (1 = all the way)
+// a big building is also listed in the cells its far wings reach (o.w); there, a road through or under it stays open
+let hitN=0;   // counts the look-ups, so a building listed in several cells is only tested once in each
+const passage=(o,x,z)=>{if(!o.w||Math.abs(Math.floor(x/30)-Math.floor(o.x/30))<2&&Math.abs(Math.floor(z/30)-Math.floor(o.z/30))<2)return false;const q=nearRoad(x,z);return!!q&&q.d<DRV(q.k)};
 function camClear(x0,z0,x1,z1){for(let s=1;s<=8;s++){const t=s/8,x=x0+(x1-x0)*t,z=z0+(z1-z0)*t,L=HOUSES.get(ROAD.key(Math.floor(x/30),Math.floor(z/30)));
-    if(L)for(const o of L)if(o.p&&Math.hypot(x-o.x,z-o.z)<o.r&&polyPush(o.p,x,z,.4))return Math.max(.15,(s-1)/8)}return 1}
+    if(L)for(const o of L)if(o.p&&Math.hypot(x-o.x,z-o.z)<o.r&&polyPush(o.p,x,z,.4)&&!passage(o,x,z))return Math.max(.15,(s-1)/8)}return 1}
 // push a point out of a footprint polygon (inflated by m metres); null when clear
 function polyPush(p,x,z,m){const n=p.length/2;let inside=false,bd=1e9,bx=0,bz=0;
   for(let i=0,j=n-1;i<n;j=i++){const ax=p[2*j],az=p[2*j+1],cx=p[2*i],cz=p[2*i+1];if((az>z)!==(cz>z)&&x<(cx-ax)*(z-az)/(cz-az)+ax)inside=!inside;
@@ -1488,10 +1491,10 @@ function carStep(dt,thr,steer,boost){
     const rr=nearRoad(S.x,S.z),onR=!!(rr&&rr.d<DRV(rr.k));
     {const RV=valley(S.x,S.z);if(RV.d<RV.rw+3&&!onR){let nx=S.x-RV.cx,nz=S.z-RV.cz;const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;S.x=RV.cx+nx*(RV.rw+3);S.z=RV.cz+nz*(RV.rw+3);if(C.v*(fx*nx+fz*nz)<0){S.shake=Math.min(1,Math.abs(C.v)/40);C.v*=.3}}}
     if(sh.d<3&&!onR){let nx=S.x-sh.cx,nz=S.z-sh.cz;const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;if(sh.inside){nx=-nx;nz=-nz}S.x=sh.cx+nx*3;S.z=sh.cz+nz*3;if(C.v*(fx*nx+fz*nz)<0){S.shake=Math.min(1,Math.abs(C.v)/40);C.v*=.3}}
-    const i0=Math.floor(S.x/30),j0=Math.floor(S.z/30);
+    const i0=Math.floor(S.x/30),j0=Math.floor(S.z/30);hitN++;
     for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++){const L=HOUSES.get(ROAD.key(i,j));if(L)for(const o of L){const dx=S.x-o.x,dz=S.z-o.z,d=Math.hypot(dx,dz),rr=o.r+1.1;
-      if(!o.p&&onR)continue;
-      if(o.p){if(d<rr){const q=polyPush(o.p,S.x,S.z,1.1);if(q){S.x+=q[0];S.z+=q[1];if(Math.abs(C.v)>8)S.shake=Math.min(1,Math.abs(C.v)/40);C.v*=.4}}continue}
+      if(!o.p&&onR)continue;if(o.w){if(o.q===hitN)continue;o.q=hitN}
+      if(o.p){if(d<rr&&!passage(o,S.x,S.z)){const q=polyPush(o.p,S.x,S.z,1.1);if(q){S.x+=q[0];S.z+=q[1];if(Math.abs(C.v)>8)S.shake=Math.min(1,Math.abs(C.v)/40);C.v*=.4}}continue}
       if(d<rr&&d>0){S.x=o.x+dx/d*rr;S.z=o.z+dz/d*rr;if(Math.abs(C.v)>8)S.shake=Math.min(1,Math.abs(C.v)/40);C.v*=.4}}}
     for(const o of SOLID){const dx=S.x-o.x,dz=S.z-o.z,d=Math.hypot(dx,dz),rr=o.r+1.2;if(d<rr&&d>0){S.x=o.x+dx/d*rr;S.z=o.z+dz/d*rr;C.v*=.4}}}
   S.vx=fx*C.v;S.vz=fz*C.v;
@@ -1513,7 +1516,7 @@ let msgT=0;function msg(html,dur=1.6){$('msg').innerHTML=html;$('msg').style.opa
 
 function place(p,h){S.x=p.x;S.z=p.z;S.h=h;S.vx=S.vz=0;cam.position.set(S.x-Math.sin(h)*12,5,S.z-Math.cos(h)*12)}
 function start(mode){
-  S.mode=mode;$('menu').style.display='none';audio();document.body.classList.remove('viewing');S.veh='ski';ski.visible=true;car.visible=false;plane.visible=false;$('vehBtn').textContent='Drive car';$('vehBtn').style.display=mode==='race'?'none':'';
+  S.mode=mode;$('menu').style.display='none';audio();document.body.classList.remove('viewing');S.veh='ski';ski.visible=true;car.visible=false;plane.visible=false;heli.visible=false;document.body.classList.remove('heli');WK.g.visible=false;PL.parked=null;$('vehBtn').textContent='Drive car';$('vehBtn').style.display=mode==='race'?'none':'';
   CP.forEach(c=>c.g.visible=mode==='race');arrow.visible=mode==='race';$('race').style.display=mode==='race'?'block':'none';
   if(mode==='race'){S.cp=0;place(START_RACE,Math.atan2(CP[0].x-START_RACE.x,CP[0].z-START_RACE.z));S.lock=3.2;S.tRace=0;S.boost=1}
   else{place(START_FREE,0);S.lock=0;msg('Free ride<small>Head anywhere. The Jet d\'Eau is far west, Chillon far east.</small>',3)}
@@ -1534,7 +1537,7 @@ function reset(){
   if(S.veh==='plane'&&PL.kind==='sr71'){srStart(CITIES[CITY]);return}
   if(S.veh==='plane'){const c=CITIES[CITY];if(c.water){place(c.water,c.ph);toPlane(true)}else{place(c.walk,c.ph);toPlane(false)}return}
   if(S.veh==='heli'){const c=CITIES[CITY];toHeli(c.heli||c.walk,c.face??c.rh,false,HE.kind);return}
-  if(S.mode==='race'){const p=S.cp>0?CP[S.cp-1]:START_RACE,n=CP[S.cp];place({x:p.x,z:p.z},Math.atan2(n.x-p.x,n.z-p.z))}
+  if(S.mode==='race'){if(S.cp>=CP.length){start('race');return}const p=S.cp>0?CP[S.cp-1]:START_RACE,n=CP[S.cp];place({x:p.x,z:p.z},Math.atan2(n.x-p.x,n.z-p.z))}
   else place(START_FREE,0);
 }
 $('free').onclick=()=>{const c=CITIES[CITY];start('free');place(c.water,c.wh);msg('Jet ski · '+c.name+'<small>Head anywhere. The Jet d\'Eau is far west, Chillon far east.</small>',3)};$('raceBtn').onclick=()=>start('race');
@@ -1570,7 +1573,7 @@ $('vBack').onclick=()=>$('menuBtn').onclick();
 $('vT').onclick=()=>{const c=$('vcard');c.classList.toggle('min');$('vT').setAttribute('aria-expanded',!c.classList.contains('min'))};
 $('vRide').onclick=()=>{const i=OV.v||0;start('free');
   if(i===0){const p=window.__chillonW(-80,-5);place({x:p[0],z:p[1]},Math.atan2(CH[0]-p[0],CH[1]-p[1])+.5);msg('Chillon<small>Steer round the castle, then head west along the lake</small>',2.5)}
-  else if(VIEWS[i].gru){const p=GRU.W(430,-160);place({x:p[0],z:p[1]},Math.atan2(GRU.c[0]-p[0],GRU.c[1]-p[1]));toPlane(false);PL.y=heightAt(p[0],p[1])+140;msg('Gruyères<small>Fly over the castle and down the Rue du Bourg</small>',3)}
+  else if(VIEWS[i].gru){const p=GRU.W(430,-160);place({x:p[0],z:p[1]},Math.atan2(GRU.c[0]-p[0],GRU.c[1]-p[1]));SR.kind('sea');toPlane(false);PL.y=heightAt(p[0],p[1])+140;msg('Gruyères<small>Fly over the castle and down the Rue du Bourg</small>',3)}
   else if(VIEWS[i].rhone){const R=RHONE;let k=0;while(R.S[k]<3500)k++;place({x:R.X[k],z:R.Z[k]},Math.atan2(R.X[k+1]-R.X[k],R.Z[k+1]-R.Z[k]));msg('The Rhône<small>Follow the river upstream to Brig</small>',3)}
   else if(VIEWS[i].lav){toCar({x:P(6.745,46.488)[0],z:P(6.745,46.488)[1]});msg('Lavaux<small>Route de Lavaux, between the vines and the lake</small>',2.5)}
   else if(VIEWS[i].nestle){const p=NESTLE.L(-40,125),q=NESTLE.C;place({x:p[0],z:p[1]},Math.atan2(q[0]-p[0],q[1]-p[1]));msg('Nestlé headquarters<small>Vevey lakefront</small>',2.5)}
@@ -1601,8 +1604,9 @@ const LABELS={on:true,list:[],
 try{LABELS.on=localStorage.getItem('leman-labels')!=='off'}catch(e){}LABELS.menu();
 // the mine cart is a secret: O opens and closes its panel, in the menu or during a ride
 const cartMenu=on=>$('cartMenu').classList.toggle('on',on&&MINE.runs.length>0);$('cartMenu').onclick=e=>{if(e.target===$('cartMenu'))cartMenu(false)};
-const K={};addEventListener('keydown',e=>{if(e.code==='Escape'&&$('cartMenu').classList.contains('on')){cartMenu(false);return}if(e.key.toLowerCase()==='o'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey)cartMenu(!$('cartMenu').classList.contains('on'));K[e.code]=1;if(e.key.toLowerCase()==='t'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&S.mode!=='snow'){LABELS.set(!LABELS.on);if(S.mode!=='menu')msg(LABELS.on?'Place labels on':'Place labels off',1.2)}if(e.code==='KeyR')reset();if(e.code==='KeyC'||(e.code==='KeyV'&&S.mode==='snow'))switchVeh();if(e.code==='Escape')$('menuBtn').onclick();if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault()});
+const K={};addEventListener('keydown',e=>{if(e.code==='Escape'&&$('cartMenu').classList.contains('on')){cartMenu(false);return}if(e.key.toLowerCase()==='o'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey)cartMenu(!$('cartMenu').classList.contains('on'));K[e.code]=1;if(e.key.toLowerCase()==='t'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&S.mode!=='snow'){LABELS.set(!LABELS.on);if(S.mode!=='menu')msg(LABELS.on?'Place labels on':'Place labels off',1.2)}if(e.code==='KeyR'&&S.mode!=='menu'&&S.mode!=='view')reset();if(e.code==='KeyC'||(e.code==='KeyV'&&S.mode==='snow'))switchVeh();if(e.code==='Escape')$('menuBtn').onclick();if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault()});
 addEventListener('keyup',e=>K[e.code]=0);
+const dropKeys=()=>{for(const k in K)K[k]=0};addEventListener('blur',dropKeys);document.addEventListener('visibilitychange',()=>{if(document.hidden)dropKeys()});   // no keyup arrives once the window has lost focus
 const J={id:null,ox:0,oy:0,x:0,y:0};
 const pad=$('pad'),base=$('base'),knob=$('knob');
 pad.addEventListener('pointerdown',e=>{J.id=e.pointerId;J.ox=e.clientX;J.oy=e.clientY;J.x=J.y=0;pad.setPointerCapture(e.pointerId);base.style.display=knob.style.display='block';base.style.left=knob.style.left=e.clientX+'px';base.style.top=knob.style.top=e.clientY+'px';$('hint').style.display='none'});
@@ -1839,9 +1843,10 @@ function walkStep(dt,thr,steer,boost){
   let nx=S.x+fx*WK.v*dt,nz=S.z+fz*WK.v*dt;
   if(shore(nx,nz).d<1||(v=>v.d<v.rw+2)(valley(nx,nz))||lakeAt(nx,nz)){nx=S.x;nz=S.z;WK.v=0}                  // the lake and the Rhône stop you
   S.x=nx;S.z=nz;
-  const i0=Math.floor(S.x/30),j0=Math.floor(S.z/30);
+  const i0=Math.floor(S.x/30),j0=Math.floor(S.z/30);hitN++;
   for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++){const L=HOUSES.get(ROAD.key(i,j));if(L)for(const o of L){
-    if(o.p){if(Math.hypot(S.x-o.x,S.z-o.z)<o.r+.5){const q=polyPush(o.p,S.x,S.z,.4);if(q){S.x+=q[0];S.z+=q[1]}}}
+    if(o.w){if(o.q===hitN)continue;o.q=hitN}
+    if(o.p){if(Math.hypot(S.x-o.x,S.z-o.z)<o.r+.5&&!passage(o,S.x,S.z)){const q=polyPush(o.p,S.x,S.z,.4);if(q){S.x+=q[0];S.z+=q[1]}}}
     else{const dx=S.x-o.x,dz=S.z-o.z,d=Math.hypot(dx,dz),rr=o.r+.4;if(d<rr&&d>0){S.x=o.x+dx/d*rr;S.z=o.z+dz/d*rr}}}}
   const gy=walkGround(S.x,S.z);WK.y+=(gy-WK.y)*Math.min(1,dt*12);
   // stride
@@ -3421,13 +3426,18 @@ function buildFeatures(){
   const marks=[...Object.values(MTX.marks).map(m=>[m.x,m.z,m.r+6]),...Object.values(GVA.marks).filter(m=>m.def.snap||m.def.lake||m.def.face).map(m=>[m.x,m.z,m.r+4]),[BLO.castle[0],BLO.castle[1],48],[CH[0],CH[1],70]];
   const nearMark=(x,z)=>marks.some(([mx,mz,r])=>Math.hypot(x-mx,z-mz)<r);
   const nearHouse=(x,z)=>{const k=ROAD.key(Math.floor(x/30),Math.floor(z/30)),L=HOUSES.get(k);if(L)for(const o of L)if(Math.hypot(o.x-x,o.z-z)<o.r+6)return true;return false};
+  // car and walker look one 30 m cell round themselves: list a footprint in its centre's cell, and in those its walls reach beyond that
+  const BIG=[],solid=(p,x,z,r)=>{const o={x,z,r,p},i0=Math.floor(x/30),j0=Math.floor(z/30),put=(i,j)=>{const k=ROAD.key(i,j);if(!HOUSES.has(k))HOUSES.set(k,[]);HOUSES.get(k).push(o)};put(i0,j0);
+    let a=1e9,b=-1e9,c=1e9,d=-1e9;for(let i=0;i<p.length;i+=2){a=Math.min(a,p[i]);b=Math.max(b,p[i]);c=Math.min(c,p[i+1]);d=Math.max(d,p[i+1])}
+    for(let i=Math.floor(a/30);i<=Math.floor(b/30);i++)for(let j=Math.floor(c/30);j<=Math.floor(d/30);j++)if(Math.abs(i-i0)>1||Math.abs(j-j0)>1){o.w=1;BIG.push([put,i,j])}};
   for(const b of FEAT.buildings){const p=b.p,n=p.length/2;if(n<3)continue;let cx=0,cz=0;for(let i=0;i<n;i++){cx+=p[2*i];cz+=p[2*i+1]}cx/=n;cz/=n;
     if(nearMark(cx,cz))continue;const real=featCovers(cx,cz);if(!real&&(inMTX(cx,cz)||nearHouse(cx,cz)))continue;
     let r=0;for(let i=0;i<n;i++)r=Math.max(r,Math.hypot(p[2*i]-cx,p[2*i+1]-cz));
     if(dorCovers(cx,cz))continue;
-    if(inReal(cx,cz)){const k=ROAD.key(Math.floor(cx/30),Math.floor(cz/30));if(!HOUSES.has(k))HOUSES.set(k,[]);HOUSES.get(k).push({x:cx,z:cz,r:r+1,p});continue}
+    if(inReal(cx,cz)){solid(p,cx,cz,r+1);continue}
     {const k=Math.floor(cx/3000)*100000+Math.floor(cz/3000);let L=CELLS.get(k);if(!L)CELLS.set(k,L=[]);L.push([b,cx,cz,r])}
-    const k=ROAD.key(Math.floor(cx/30),Math.floor(cz/30));if(!HOUSES.has(k))HOUSES.set(k,[]);HOUSES.get(k).push({x:cx,z:cz,r:r+1,p});nb++}
+    solid(p,cx,cz,r+1);nb++}
+  for(const[put,i,j]of BIG)put(i,j);   // last: nearHouse above must not see them, or it would leave houses out
   // the houses of one square, as few big meshes
   function buildSquare(L){const G=()=>({pos:[],uv:[],idx:[]}),We=G(),Wu=G(),Ws=G(),Wv=G(),Wt=G(),Rf={pos:[],idx:[]},Fl={pos:[],idx:[]};
     const ox=(Math.floor(L[0][1]/3000)+.5)*3000,oz=(Math.floor(L[0][2]/3000)+.5)*3000,out=[];
