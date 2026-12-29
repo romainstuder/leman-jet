@@ -278,9 +278,6 @@ function heightRaw(x,z){const w=hiW(x,z);let h=w>0?hmSample(HMI,x,z)*w+(w<1?hmSa
   if(!GRU_DEM&&Math.abs(x-GRU.c[0])<700&&Math.abs(z-GRU.c[1])<700)h+=gruHill(x,z);
   return h}
 const GRUPATCH=700;   // half-size of the detailed Gruyères patch (the rings give way under it)
-function colorAt(h,x,z){const n=vn(x*.004,z*.004),m=fbm(x*.0004,z*.0004);
-  if(h<.5)return[.27,.28,.24];if(h<3)return[.47,.45,.39];
-  const f=sm(.45,.62,m+n*.2);return[.27*(1-f)+.10*f,.40*(1-f)+.19*f,.15*(1-f)+.11*f].map(v=>v*(.92+n*.16))}
 
 // ---------- Lakeside road: the shoreline pushed ~30 m inland, smoothed, with its own elevation profile ----------
 const ROAD=(()=>{
@@ -699,7 +696,6 @@ const TER=(()=>{
   function update(x,z){near(x,z);{let b=null,bd=1e9;for(const p of PHOTOS){const d=Math.max(p.b[0]-x,x-p.b[1],p.b[2]-z,z-p.b[3]);if(d<bd||d<=0&&bd<=0&&p.R>b.R){bd=d;b=p}}if(b&&bd<b.R){PHB.value.set(...b.b);PHR.value=b.R}else PHB.value.set(0,-1,0,-1)}let prev=null;for(const r of rings){const c2=2*r.s,cx=Math.floor(x/c2)*c2,cz=Math.floor(z/c2)*c2;r.cU.value.set(cx,cz);
       if(prev)r.iU.value.set(prev.cx,prev.cz,N/2*prev.s-1e-3);r.cx=cx;r.cz=cz;prev=r}}
   return{rings,update}})();
-// terrain shading: vertex colours, with Lavaux's stone-walled terraces and contour vine rows where the mask is set
 
 // ---------- Places ----------
 const TOWNS=[['Genève',6.145,46.205,260,30],['Versoix',6.163,46.284,30,0],['Coppet',6.191,46.316,25,0],['Nyon',6.237,46.383,60,1],['Rolle',6.336,46.460,35,1],['Morges',6.497,46.511,60,1],['Lausanne',6.630,46.513,230,30],['Lutry',6.687,46.505,30,0],['Villette',6.7136,46.4935,12,0,14],['Grandvaux',6.7196,46.4936,18,0,18],['Cully',6.7294,46.4886,36,0,22],['Riex',6.7333,46.4928,12,0,14],['Epesses',6.7494,46.4916,16,0,16],['Rivaz',6.7797,46.4760,14,0,15],['Saint-Saphorin',6.7967,46.4728,18,0,16],['Chexbres',6.8063,46.4823,30,0,22],['Vevey',6.844,46.463,70,1],['Montreux',6.912,46.435,90,1],['Villeneuve',6.928,46.398,25,0],['Saint-Gingolph',6.805,46.391,20,0],['Gruyères',7.0826,46.5843,0,0],['Bulle',7.0577,46.6197,45,1,60],['Broc',7.0985,46.6060,16,1,28],['Épagny',7.0805,46.5905,8,1,18],['Aigle',6.9709,46.3179,40,1,40],['Monthey',6.9545,46.2547,45,1,40],['Bex',7.0098,46.2499,30,0,30],['Saint-Maurice',7.0036,46.2156,20,0,18],['Martigny',7.0717,46.1025,55,1,45],['Saxon',7.1757,46.1477,20,0,26],['Sion',7.3596,46.2331,80,1,55],['Sierre',7.5355,46.2919,50,1,42],['Leuk',7.6347,46.3172,18,0,22],['Visp',7.8797,46.2934,40,1,36],['Brig',7.9877,46.3159,50,1,42],['Évian',6.590,46.400,70,1],['Thonon',6.478,46.372,90,1],['Yvoire',6.327,46.373,20,0],['Hermance',6.243,46.300,15,0]].map(t=>{const p=P(t[1],t[2]);return{name:t[0],x:p[0],z:p[1],n:t[3],tall:t[4]>2,big:t[4]>0,rad:t[5]}});
@@ -1384,16 +1380,12 @@ function buildBorder(){
     const hut=new THREE.Mesh(new THREE.BoxGeometry(3,2.6,4),white);hut.position.y=1.3;b.add(hut);const rf=new THREE.Mesh(new THREE.BoxGeometry(4.2,.25,5.4),roof);rf.position.y=2.75;b.add(rf);
     const win=new THREE.Mesh(new THREE.PlaneGeometry(3.2,1.1),glass);win.position.set(-1.51,1.6,0);win.rotation.y=-Math.PI/2;b.add(win);b.traverse(o=>{if(o.isMesh)o.castShadow=true});scene.add(b)}
 }
-// rendered terrain heights (so the car sits exactly on the drawn ground)
-let TH=null;
 const DRV=k=>Math.max(3.6,ROAD.HW[ROAD.CL[k]]);
 function nearRoadAt(x,z,yr){const i0=Math.floor(x/30),j0=Math.floor(z/30);let bd=1e18,bk=-1,bs=1e18;
   for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++){const a=ROAD.H.get(ROAD.key(i,j));if(a)for(const k of a){const d=(ROAD.X[k]-x)**2+(ROAD.Z[k]-z)**2,hw=DRV(k)-.3;if(d>hw*hw)continue;const sc=Math.abs(ROAD.Y[k]-yr)*4+Math.sqrt(d);if(sc<bs){bs=sc;bd=d;bk=k}}}
   return bk<0?null:{d:Math.sqrt(bd),k:bk,y:ROAD.Y[bk]}}
 function groundH(x,z){let yr=null;try{yr=C.y}catch(e){}const r=yr!==null?nearRoadAt(x,z,yr):nearRoad(x,z);if(r&&r.d<DRV(r.k)-.3){const k2=ROAD.NX[r.k]>=0?ROAD.NX[r.k]:r.k;return (ROAD.Y[r.k]+ROAD.Y[k2])/2+.06+(3-ROAD.CL[r.k])*.012}
-  if(!TH)return heightAt(x,z);const fx=(x-TH.x0)/TH.step,fz=(z-TH.z0)/TH.step,ix=Math.floor(fx),iz=Math.floor(fz);
-  if(ix<0||iz<0||ix>=TH.nx||iz>=TH.nz)return heightAt(x,z);const u=fx-ix,v=fz-iz,W=TH.nx+1,H=TH.h,a=H[iz*W+ix],b=H[(iz+1)*W+ix],c=H[(iz+1)*W+ix+1],d=H[iz*W+ix+1];
-  return u+v<=1?a+(d-a)*u+(b-a)*v:c+(b-c)*(1-u)+(d-c)*(1-v)}
+  return heightAt(x,z)}
 
 // ---------- Original 1980s-style mid-engine supercar (no real make, name or badge) ----------
 const car=new THREE.Group(),carBody=new THREE.Group();car.add(carBody);car.visible=false;scene.add(car);
@@ -2018,7 +2010,7 @@ function frame(now){
     if(J.id!==null){thr=Math.max(-1,Math.min(1,-J.y*1.4));steer=Math.max(-1,Math.min(1,J.x*1.25))}
     if(boostTouch&&J.id===null)thr=1;
   }
-  if(S.lock>0){S.lock-=dt;const n=Math.ceil(S.lock);msg(S.lock>.2?(n>3?3:n):'GO!',.6);if(S.lock<=0)S.t0=T;thr=0;boost=false}
+  if(S.lock>0){S.lock-=dt;const n=Math.ceil(S.lock);msg(S.lock>.2?(n>3?3:n):'GO!',.6);if(S.lock<=0)S.t0=T;thr=steer=0;boost=false}
   // physics
   let nfx,nfz,sh,acc=0,boosting=false,onRoad=false,roadK=-1;
   if(S.veh==='plane'&&S.mode!=='menu'){const r=planeStep(dt,thr,steer,boost);nfx=r.nfx;nfz=r.nfz;boosting=r.boosting;

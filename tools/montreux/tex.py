@@ -191,7 +191,6 @@ for x in range(0, 512, 32):
     c = tuple(max(0, v + R.randint(-14, 14)) for v in (104, 70, 40))
     d.rectangle([x, 0, x + 30, 512], fill=c)
     d.line([x + 31, 0, x + 31, 512], fill=(50, 32, 18), width=2)
-noise_fill  # keep
 im.filter(ImageFilter.GaussianBlur(0.6)).save(OUT + "planks.png")
 print("blonay textures ok")
 

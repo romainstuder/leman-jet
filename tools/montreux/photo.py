@@ -543,11 +543,7 @@ def grass_patch(x0, x1, y0, y1, hf, count=180000, mat=None):
     gm.use_nodes = True
     nt = gm.node_tree
     nt.nodes.remove(nt.nodes["Principled BSDF"])
-    hb = (
-        nt.nodes.new("ShaderNodeBsdfHairPrincipled")
-        if False
-        else nt.nodes.new("ShaderNodeBsdfPrincipled")
-    )
+    hb = nt.nodes.new("ShaderNodeBsdfPrincipled")
     hb.inputs["Base Color"].default_value = (0.06, 0.12, 0.025, 1)
     hb.inputs["Roughness"].default_value = 0.7
     nt.links.new(hb.outputs[0], nt.nodes["Material Output"].inputs[0])

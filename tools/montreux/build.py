@@ -475,7 +475,7 @@ def church():
                 [
                     (x - 0.6, y0 if s < 0 else y1, 8.5),
                     (x + 0.6, y0 if s < 0 else y1, 8.5),
-                    (x + 0.6, -6.5 * -s if False else (-6.5 if s < 0 else 6.5), 10.2),
+                    (x + 0.6, (-6.5 if s < 0 else 6.5), 10.2),
                     (x - 0.6, (-6.5 if s < 0 else 6.5), 10.2),
                 ],
                 ST,

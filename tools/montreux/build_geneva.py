@@ -120,16 +120,6 @@ def cathedral():
         for y in range(-26, 26, 7):
             box(
                 P,
-                sx * 16 - (1 if sx > 0 else 0),
-                sx * 16 + (1 if sx < 0 else 0) + (1 if sx > 0 else 0) - (0 if sx > 0 else 0),
-                y - 0.7,
-                y + 0.7,
-                -4,
-                15,
-                S_,
-                CUBE(2),
-            ) if False else box(
-                P,
                 min(sx * 16, sx * 17.5),
                 max(sx * 16, sx * 17.5),
                 y - 0.7,
@@ -208,10 +198,6 @@ def cathedral():
     lathe(P, 0, 13, 67.5, [(0.08, 0), (0.08, 2.8), (0, 3)], 4, M("gold"), CUBE(1))
     # neoclassical portico: six smooth Corinthian columns, pediment, and a low copper dome behind it
     box(P, -13, 13, -44, -34, -4, 0.6, S_, CUBE(3))  # steps
-    for k in range(4):
-        box(
-            P, -13, 13, -45.5 + k * 0.4, -44 + k * 0.4, -4, 0.3 - (3 - k) * 0.3 + 0, S_, CUBE(2)
-        ) if False else None
     for k in range(6):
         x = -10.5 + k * 4.2
         lathe(
@@ -281,11 +267,7 @@ def flower_clock():
     ]
 
     def pt(u, v, lift=0.0):
-        return (
-            (u, v * math.cos(tilt) - 0.0, 0.6 + (v + R_) * math.sin(tilt) * 0.5 + lift)
-            if False
-            else (u, v * math.cos(tilt), 1.4 + v * math.sin(tilt) + lift)
-        )
+        return (u, v * math.cos(tilt), 1.4 + v * math.sin(tilt) + lift)
 
     for k in range(n):  # the planted dial on a tilted bank
         a, b = rim[k], rim[(k + 1) % n]
@@ -506,16 +488,6 @@ def hotel_de_ville():
         along_x=True,
     )
     for x in (-12, -6, 0, 6, 12):
-        lathe(
-            P,
-            x,
-            -27,
-            0.9,
-            [(0.3, -1.8), (0.32, 0), (0.22, 2.2), (0.25, 2.4)],
-            10,
-            M("bronze"),
-            CUBE(0.5),
-        ) if False else None
         box(P, x - 0.5, x + 0.5, -28.5, -25.5, 0.1, 0.7, M("wood"), CUBE(1))
         box(P, x - 0.25, x + 0.25, -29.8, -25.6, 0.75, 1.25, M("bronze"), CUBE(0.5))
     box(P, -26, 26, -36, -14, -0.25, 0, M("pave"), CUBE(3))
@@ -535,11 +507,7 @@ def bfm():
     box(P, -12, 12, -13, 13, 0, 18, S_, CUBE(3), top=False)  # central pavilion
     P.face([(-12.5, -13.05, 18), (12.5, -13.05, 18), (0, -13.05, 23)], S_, CUBE(2))
     P.face([(12.5, 13.05, 18), (-12.5, 13.05, 18), (0, 13.05, 23)], S_, CUBE(2))
-    gable(
-        P, -12, 12, -13, 13, 18, 5, C_, S_, CUBE(2), ROOF(2), over=0.5, along_x=False
-    ) if False else gable(
-        P, -12.5, 12.5, -13.5, 13.5, 18, 5, C_, S_, CUBE(2), ROOF(2), over=0.3, along_x=False
-    )
+    gable(P, -12.5, 12.5, -13.5, 13.5, 18, 5, C_, S_, CUBE(2), ROOF(2), over=0.3, along_x=False)
     for cx in (-55, 55):
         box(P, cx - 6, cx + 6, -12, 12, 0, 16, S_, CUBE(3), top=False)
         lathe(
