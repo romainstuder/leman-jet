@@ -281,7 +281,6 @@ const GRUPATCH=700;   // half-size of the detailed Gruyères patch (the rings gi
 function colorAt(h,x,z){const n=vn(x*.004,z*.004),m=fbm(x*.0004,z*.0004);
   if(h<.5)return[.27,.28,.24];if(h<3)return[.47,.45,.39];
   const f=sm(.45,.62,m+n*.2);return[.27*(1-f)+.10*f,.40*(1-f)+.19*f,.15*(1-f)+.11*f].map(v=>v*(.92+n*.16))}
-function lavauxMask(){return 0}
 
 // ---------- Lakeside road: the shoreline pushed ~30 m inland, smoothed, with its own elevation profile ----------
 const ROAD=(()=>{
@@ -701,30 +700,6 @@ const TER=(()=>{
       if(prev)r.iU.value.set(prev.cx,prev.cz,N/2*prev.s-1e-3);r.cx=cx;r.cz=cz;prev=r}}
   return{rings,update}})();
 // terrain shading: vertex colours, with Lavaux's stone-walled terraces and contour vine rows where the mask is set
-const TMAT=(()=>{const m=new THREE.MeshLambertNodeMaterial();// colours come from vertexColor() below, so vertexColors stays off (it would multiply them in twice)
-  m.colorNode=Fn(()=>{const base=vertexColor().xyz,lav=attribute('lav','float'),y=positionWorld.y,p=positionWorld.xz,dist=length(cameraPosition.sub(positionWorld));
-    const plot=sin(p.x.mul(.045).add(sin(p.y.mul(.031)).mul(2.3))).mul(.5).add(.5);
-    const ter=fract(y.div(1.7).add(plot.mul(.18)));
-    const wall=smoothstep(.78,.86,ter).mul(float(1).sub(smoothstep(.95,1,ter)));
-    const shade=smoothstep(.86,.9,ter).mul(float(1).sub(smoothstep(.9,.98,ter))).mul(.4);
-    const rows=abs(fract(y.div(.42)).sub(.5)).mul(2),rowFade=float(1).sub(smoothstep(60,260,dist)),wf=float(1).sub(smoothstep(180,600,dist));
-    const vineA=vec3(.075,.16,.035).mul(float(.8).add(plot.mul(.4))),vineB=mix(vec3(.20,.15,.08),vec3(.13,.18,.05),plot);
-    const vine=mix(vineA,vineB,smoothstep(.45,.75,rows).mul(rowFade).mul(.85)).mul(float(1).sub(shade));
-    const stone=vec3(.30,.27,.22).mul(float(.85).add(plot.mul(.25)));
-    return mix(base,mix(vine,stone,wall.mul(wf).add(float(.14).mul(float(1).sub(wf)))),lav)})();return m})();
-function makeTerrain(x0,x1,z0,z1,step,lowerBox,store){
-  const nx=Math.round((x1-x0)/step),nz=Math.round((z1-z0)/step);
-  const g=new THREE.PlaneGeometry(x1-x0,z1-z0,nx,nz);g.rotateX(-Math.PI/2);g.translate((x0+x1)/2,0,(z0+z1)/2);
-  const pos=g.attributes.position,col=new Float32Array(pos.count*3),lav=new Float32Array(pos.count);
-  for(let i=0;i<pos.count;i++){
-    const x=pos.getX(i),z=pos.getZ(i);let h=heightAt(x,z);const c=colorAt(h,x,z);if(store)lav[i]=lavauxMask(x,z);
-    if(lowerBox&&((x>lowerBox[0]&&x<lowerBox[1]&&z>lowerBox[2]&&z<lowerBox[3])||valley(x,z).d<300||(x>1925&&x<2480&&z>-1410&&z<-660)))h-=40;
-    pos.setY(i,h);col[i*3]=c[0]**1.6;col[i*3+1]=c[1]**1.6;col[i*3+2]=c[2]**1.6;
-  }
-  if(store){const hh=new Float32Array(pos.count);for(let i=0;i<pos.count;i++)hh[i]=pos.getY(i);TH={x0,z0,step,nx,nz,h:hh}}
-  g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setAttribute('lav',new THREE.BufferAttribute(lav,1));g.computeVertexNormals();
-  return new THREE.Mesh(g,TMAT);
-}
 
 // ---------- Places ----------
 const TOWNS=[['Genève',6.145,46.205,260,30],['Versoix',6.163,46.284,30,0],['Coppet',6.191,46.316,25,0],['Nyon',6.237,46.383,60,1],['Rolle',6.336,46.460,35,1],['Morges',6.497,46.511,60,1],['Lausanne',6.630,46.513,230,30],['Lutry',6.687,46.505,30,0],['Villette',6.7136,46.4935,12,0,14],['Grandvaux',6.7196,46.4936,18,0,18],['Cully',6.7294,46.4886,36,0,22],['Riex',6.7333,46.4928,12,0,14],['Epesses',6.7494,46.4916,16,0,16],['Rivaz',6.7797,46.4760,14,0,15],['Saint-Saphorin',6.7967,46.4728,18,0,16],['Chexbres',6.8063,46.4823,30,0,22],['Vevey',6.844,46.463,70,1],['Montreux',6.912,46.435,90,1],['Villeneuve',6.928,46.398,25,0],['Saint-Gingolph',6.805,46.391,20,0],['Gruyères',7.0826,46.5843,0,0],['Bulle',7.0577,46.6197,45,1,60],['Broc',7.0985,46.6060,16,1,28],['Épagny',7.0805,46.5905,8,1,18],['Aigle',6.9709,46.3179,40,1,40],['Monthey',6.9545,46.2547,45,1,40],['Bex',7.0098,46.2499,30,0,30],['Saint-Maurice',7.0036,46.2156,20,0,18],['Martigny',7.0717,46.1025,55,1,45],['Saxon',7.1757,46.1477,20,0,26],['Sion',7.3596,46.2331,80,1,55],['Sierre',7.5355,46.2919,50,1,42],['Leuk',7.6347,46.3172,18,0,22],['Visp',7.8797,46.2934,40,1,36],['Brig',7.9877,46.3159,50,1,42],['Évian',6.590,46.400,70,1],['Thonon',6.478,46.372,90,1],['Yvoire',6.327,46.373,20,0],['Hermance',6.243,46.300,15,0]].map(t=>{const p=P(t[1],t[2]);return{name:t[0],x:p[0],z:p[1],n:t[3],tall:t[4]>2,big:t[4]>0,rad:t[5]}});
@@ -756,11 +731,10 @@ function inLake(x,z,m){return shore(x,z).d<-m}
 
 // Jet d'Eau
 const JET=toWater(...P(6.1565,46.2082),6);
-const jetPts=900,jetPos=new Float32Array(jetPts*3),jetVel=new Float32Array(jetPts*3),jetAge=new Float32Array(jetPts);
+const jetPts=900,jetPos=new Float32Array(jetPts*3),jetVel=new Float32Array(jetPts*3);
 const UPV=new THREE.Vector3(0,1,0),dropGeo=new THREE.OctahedronGeometry(1,0),_dm=new THREE.Matrix4();
-const _unusedDot=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.5,'rgba(255,255,255,.6)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
 const jetMesh=new THREE.InstancedMesh(dropGeo,new THREE.MeshBasicMaterial({color:0xf2f7ff,transparent:true,opacity:.55,depthWrite:false}),jetPts);jetMesh.frustumCulled=false;
-function jetReset(i){jetPos[i*3]=JET[0];jetPos[i*3+1]=1;jetPos[i*3+2]=JET[1];jetVel[i*3]=(Math.random()-.5)*2+1.2;jetVel[i*3+1]=78+Math.random()*10;jetVel[i*3+2]=(Math.random()-.5)*2;jetAge[i]=0}
+function jetReset(i){jetPos[i*3]=JET[0];jetPos[i*3+1]=1;jetPos[i*3+2]=JET[1];jetVel[i*3]=(Math.random()-.5)*2+1.2;jetVel[i*3+1]=78+Math.random()*10;jetVel[i*3+2]=(Math.random()-.5)*2}
 for(let i=0;i<jetPts;i++){jetReset(i);const k=Math.random()*5.5;for(let s=0;s<k*10;s++){jetVel[i*3+1]-=2.6;jetPos[i*3]+=jetVel[i*3]*.1;jetPos[i*3+1]+=jetVel[i*3+1]*.1}}
 scene.add(jetMesh);
 {const col=new THREE.Mesh(new THREE.CylinderGeometry(.5,1.3,125,10,1,true),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55,depthWrite:false}));col.position.set(JET[0],62,JET[1]);scene.add(col);
@@ -1544,7 +1518,7 @@ $('free').onclick=()=>{const c=CITIES[CITY];start('free');place(c.water,c.wh);ms
 $('menuBtn').onclick=()=>{if(S.mode==='snow')SNOW.exit();S.mode='menu';$('menu').style.display='flex';document.body.classList.remove('viewing');ski.visible=S.veh==='ski';car.visible=S.veh==='car';plane.visible=S.veh==='plane'||S.veh==='walk';WK.g.visible=S.veh==='walk';heli.visible=S.veh==='heli'};
 $('vehBtn').onclick=switchVeh;$('carBtn').onclick=()=>{const c=CITIES[CITY];start('free');S.h=c.rh;toCar(c.road);msg('On the road<small>Real roads from swisstopo and OpenStreetMap · C or the button to swap to the jet ski</small>',3)};
 const OV={az:-.85,el:.16,dist:140,ptrs:new Map(),idle:0};window.__ov=OV;
-$('viewBtn').onclick=()=>{S.mode='view';$('menu').style.display='none';document.body.classList.add('viewing');ski.visible=false;car.visible=false;plane.visible=false;heli.visible=false;arrow.visible=false;CP.forEach(c=>c.g.visible=false);OV.az=-.85;setView(0)};
+$('viewBtn').onclick=()=>{S.mode='view';$('menu').style.display='none';document.body.classList.add('viewing');document.body.classList.remove('heli');WK.g.visible=false;ski.visible=false;car.visible=false;plane.visible=false;heli.visible=false;arrow.visible=false;CP.forEach(c=>c.g.visible=false);OV.az=-.85;setView(0)};
 const VIEWS=[
  {k:'Chillon',t:'Château de Chillon',p:$('vP').innerHTML,at:()=>({x:CH[0],z:CH[1],y:13}),d:140},
  {k:'La Suisse',t:'La Suisse (1910)',p:'Flagship of the CGN fleet: a 78.5 m steamer launched on 30 May 1910, with carved, gilded bow and stern figures and its historic launch at the stern. Shown on line N1, Lausanne-Ouchy ↔ Évian.',at:()=>FLEET[0].g.position,d:115,get boat(){return FLEET[0]}},
@@ -1587,7 +1561,7 @@ cv.addEventListener('pointermove',e=>{if(S.mode!=='view'||!OV.ptrs.has(e.pointer
   else{const q=[...OV.ptrs.entries()].find(([k])=>k!==e.pointerId)[1],d0=Math.hypot(p.x-q.x,p.y-q.y),d1=Math.hypot(e.clientX-q.x,e.clientY-q.y);if(d0>0&&d1>0)OV.dist=Math.max(35,Math.min(12000,OV.dist*d0/d1))}
   p.x=e.clientX;p.y=e.clientY;OV.idle=0});
 for(const ev of['pointerup','pointercancel'])cv.addEventListener(ev,e=>OV.ptrs.delete(e.pointerId));
-cv.addEventListener('wheel',e=>{if(S.mode!=='view')return;e.preventDefault();OV.dist=Math.max(35,Math.min(12000,OV.dist*(1+e.deltaY*.001)));OV.idle=0},{passive:false});$('resetBtn').onclick=reset;
+cv.addEventListener('wheel',e=>{if(S.mode!=='view')return;e.preventDefault();OV.dist=Math.max(35,Math.min(12000,OV.dist*(1+e.deltaY*.001)));OV.idle=0},{passive:false});$('resetBtn').onclick=()=>{if(S.mode!=='menu'&&S.mode!=='view')reset()};
 
 // ---------- Input ----------
 // place names over the land: T (or the menu) turns them on and off, and the choice is remembered
@@ -2911,7 +2885,9 @@ function orthoLoad(url,size){return new Promise(async res=>{const im=new Image()
   im.onload=()=>{let src=im;if(size&&im.width>size){const c=document.createElement('canvas');c.width=c.height=size;c.getContext('2d').drawImage(im,0,0,size,size);src=c}
     const t=src===im?new THREE.Texture(im):new THREE.CanvasTexture(src);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;t.needsUpdate=true;res(t);if(src===im)im.decode?.().finally(done);else done()};
   im.onerror=()=>{done();res(null)};im.src=src0})}
-const orthoTex=(url,size=512)=>{const k=url+'@'+size;ORTHO_N[k]=(ORTHO_N[k]||0)+1;return ORTHO_TEX[k]||(ORTHO_TEX[k]=orthoLoad(url,size))};
+const orthoTex=(url,size=512)=>{const k=url+'@'+size;ORTHO_N[k]=(ORTHO_N[k]||0)+1;if(ORTHO_TEX[k])return ORTHO_TEX[k];
+  const p=ORTHO_TEX[k]=orthoLoad(url,size).then(t=>{if(!t&&ORTHO_TEX[k]===p)delete ORTHO_TEX[k];return t});return p};   // a failed photo is forgotten, so that it can be asked for again
+const retryIn=n=>Math.min(60,3*2**n)*1000;   // after n failures in a row: 3 s, 6 s, 12 s ... at most a minute
 const orthoFree=(url,size=512)=>{const k=url+'@'+size;if(!ORTHO_N[k]||--ORTHO_N[k]>0)return;const p=ORTHO_TEX[k];delete ORTHO_TEX[k];delete ORTHO_N[k];if(p)p.then(t=>t&&t.dispose())};
 // what is near: the camera, or the vehicle in a race or a ride (they are the same most of the time)
 const nearXZ=()=>[cam.position.x,cam.position.z];
@@ -3011,12 +2987,12 @@ async function buildOrtho(){
   function tick(){const[x,z]=nearXZ();
     for(const t of tiles){const d=Math.max(Math.abs(x-t.cx),Math.abs(z-t.cz))-t.T/2;
       const want=d<t.IN?(d<700?1024:d<2600?512:256):t.on&&d<t.OUT?t.on:0;   // full size within 700 m, half beyond, none past the range
-      if(want===t.on)continue;t.on=want;
+      if(want===t.on||want&&performance.now()<(t.again||0))continue;t.on=want;
       if(t.pend&&t.pend!==want){orthoFree(t.url,t.pend);t.pend=0}
       if(!want){if(t.mesh){t.mesh.visible=false;t.mesh.material.map=null;t.mesh.material.needsUpdate=true}if(t.held)orthoFree(t.url,t.held);t.held=0;continue}
       if(want===t.held)continue;
       if(!t.mesh)make(t);const me=t.mesh;t.pend=want;
-      orthoTex(t.url,want).then(tx=>{if(t.pend!==want)return;t.pend=0;if(!tx){orthoFree(t.url,want);return}
+      orthoTex(t.url,want).then(tx=>{if(t.pend!==want)return;t.pend=0;if(!tx){orthoFree(t.url,want);t.on=t.held;t.again=performance.now()+retryIn(t.fails=(t.fails||0)+1);return}t.fails=t.again=0;
         if(t.held)orthoFree(t.url,t.held);t.held=want;me.material.map=tx;me.material.needsUpdate=true;me.visible=true})}}
   tick();setInterval(tick,1500)}
 // ---------- life on the campus: students walking the paths and bikes parked by the doors ----------
@@ -3032,7 +3008,7 @@ function photoMat(m){const n=m.name||'';if(!/^(castle|chillon)_/.test(n))return 
   else if(/wall/.test(n)){nm.normalNode=TSL.bumpMap(TSL.mx_fractal_noise_float(P.mul(2.2),3).mul(.45).add(TSL.mx_noise_float(P.mul(16)).mul(.12)),TSL.float(.55));nm.roughness=.93}
   else if(/window/.test(n)){nm.color=new THREE.Color(0x18222c);nm.roughness=.05;nm.metalness=.55}
   else if(/frame/.test(n)){nm.normalNode=TSL.bumpMap(TSL.mx_noise_float(P.mul(8)).mul(.25),TSL.float(.4));nm.roughness=.85}
-  return PM[m.uuid]=nm}
+  nm.userData.from=m.uuid;return PM[m.uuid]=nm}
 // the generated models (towns, castles, villages): loaded when you come within 5 km, freed beyond 8 km
 async function buildRealistic(){
   const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js'),gl=new GLTFLoader();
@@ -3040,21 +3016,23 @@ async function buildRealistic(){
   const ST={};let busy=false;window.__ST=ST;
   const handBuilt=rp=>rp==='chillon'?castle:scene.getObjectByName({blonay:'BlonayCastle',gruyeres:'GruyeresTown'}[rp]||rp);
   const SOLID0={};
-  function showHand(a,vis){for(const rp of [].concat(a.replaces||[])){const set=(n=0)=>{const o=handBuilt(rp);   // a generated castle or village hides the hand-built one
+  function showHand(a,vis){a.hand=vis;for(const rp of [].concat(a.replaces||[])){const set=(n=0)=>{if(a.hand!==vis)return;const o=handBuilt(rp);   // a generated castle or village hides the hand-built one
       if(o){o.visible=vis;if(rp==='gruyeres'){if(!vis){SOLID0.g=SOLID0.g||GRUB.solid;GRUB.solid=[]}else if(SOLID0.g)GRUB.solid=SOLID0.g}}else if(!vis&&n<60)setTimeout(()=>set(n+1),1000)};set()}}
   async function load(k,a){const st=ST[k];st.state='loading';
-    let g;try{g=await gl.loadAsync(a.glb)}catch(e){console.warn('realistic',k,e);st.state='failed';return}
+    let g;try{g=await gl.loadAsync(a.glb)}catch(e){console.warn('realistic',k,e);st.state='off';st.again=performance.now()+retryIn(st.fails=(st.fails||0)+1);return}
+    st.fails=0;
     if(st.want===false){free(g.scene,[]);st.state='off';return}   // gone out of range while it loaded
     const urls=[];g.scene.position.set(a.origin[0],0,a.origin[1]);
     g.scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;const ms=Array.isArray(o.material)?o.material:[o.material];
       const vc=o.geometry.attributes.color_1;if(vc){o.geometry.setAttribute('color',vc);for(const m of ms)m.vertexColors=true}   // the roof tints
-      for(const m of ms){const r=/^roof@(-?\d+)_(-?\d+)/.exec(m.name);if(r){const u=`${a.ortho}/${r[1]}_${r[2]}.jpg`;urls.push(u);orthoTex(u).then(t=>{if(t&&st.g===g.scene){m.map=t;m.color.setScalar(1.12);m.roughness=.85;m.needsUpdate=true}})}
+      for(const m of ms){const r=/^roof@(-?\d+)_(-?\d+)/.exec(m.name);if(r){const u=`${a.ortho}/${r[1]}_${r[2]}.jpg`;urls.push(u);const get=n=>orthoTex(u).then(t=>{if(st.g!==g.scene)return;if(t){m.map=t;m.color.setScalar(1.12);m.roughness=.85;m.needsUpdate=true}
+          else setTimeout(()=>{if(st.g===g.scene){orthoFree(u);get(n+1)}},retryIn(n))});get(1)}
         else if(m.map)m.map.anisotropy=8}
       if(PHOTO)o.material=Array.isArray(o.material)?o.material.map(photoMat):photoMat(o.material)});
     st.g=g.scene;st.urls=urls;scene.add(g.scene);showHand(a,false);st.state='on';
     if(!a.landmark&&!st.life){st.life=true;buildLife([(a.box[0]+a.box[2])/2,(a.box[1]+a.box[3])/2],Math.max(a.box[2]-a.box[0],a.box[3]-a.box[1])/2,[])}}
   function free(root,urls){root.traverse(o=>{if(!o.isMesh)return;o.geometry.dispose();for(const m of [].concat(o.material)){
-      for(const v of Object.values(m))if(v&&v.isTexture)v.dispose();m.dispose()}});
+      for(const v of Object.values(m))if(v&&v.isTexture)v.dispose();delete PM[m.userData.from];m.dispose()}});
     for(const u of urls)orthoFree(u)}
   function unload(k,a){const st=ST[k];if(!st.g)return;scene.remove(st.g);
     st.g.traverse(o=>{if(o.isMesh)for(const m of [].concat(o.material))if(/^roof@/.test(m.name))m.map=null});   // shared photos: released below
@@ -3065,7 +3043,7 @@ async function buildRealistic(){
     try{const E=Object.entries(REAL);
       for(const[k,a]of E){const st=ST[k]||(ST[k]={state:'off'});if(dist(a)>REAL_OUT){st.want=false;if(st.state==='on')unload(k,a)}}   // free first
       for(const[k,a]of E.sort((p,q)=>dist(p[1])-dist(q[1]))){const st=ST[k];   // then load, nearest first
-        if(st.state==='off'&&dist(a)<REAL_IN){st.want=true;await load(k,a);if(st.state==='on'&&dist(a)>REAL_OUT){st.want=false;unload(k,a)}}}}
+        if(st.state==='off'&&dist(a)<REAL_IN&&performance.now()>=(st.again||0)){st.want=true;await load(k,a);if(st.state==='on'&&dist(a)>REAL_OUT){st.want=false;unload(k,a)}}}}
     finally{busy=false}}
   await tick();setInterval(tick,2000)}
 const LIFE=[];
@@ -3393,7 +3371,8 @@ const MINE=(()=>{
     const F=frame(R,3);cam.position.set(F.p[0]-F.f.x*9,F.p[1]+4,F.p[2]-F.f.z*9);$('vehBtn').textContent='Step out';msg('Mine cart · '+R.a+' to '+R.b+'<small>It rolls by itself · W to push · S to brake · Shift to go faster</small>',4)}
   function step(dt,thr,steer,boost){const R=st.run,F=frame(R,st.s),a1=frame(R,st.s+5),slope=-F.f.y,fast=boost&&S.boost>0&&!st.done;S.boost=Math.max(0,Math.min(1,S.boost+(fast?-.12:.08)*dt));
     let a=9.81*slope*.92-.0014*st.v*st.v-.12+(fast?5:0)+(thr>0?1.8:0)-(thr<0?8.5:0);if(thr>=0&&st.v<4.5&&!st.done)a=Math.max(a,2);
-    const left=R.L-6-st.s;if(left<90)a=Math.min(a,-(st.v*st.v)/(2*Math.max(1.5,left)));st.v=Math.max(0,Math.min(46,st.v+a*dt));st.s=Math.min(R.L-5,st.s+st.v*dt);
+    // it slows by itself over the last 90 m, but keeps rolling at 3 m/s: a cart you stopped there can still reach the end
+    const left=R.L-6-st.s;if(left<90)a=Math.min(a,left<4?-(st.v*st.v)/(2*Math.max(1.5,left)):st.v<3?2*(3-st.v):-(st.v*st.v-9)/(2*Math.max(1.5,left-4)));st.v=Math.max(0,Math.min(46,st.v+a*dt));st.s=Math.min(R.L-5,st.s+st.v*dt);
     if(left<4&&st.v<.6&&!st.done){st.done=true;st.v=0;msg('End of the line: '+R.b+'<small>R to ride again · C to step out</small>',6)}
     const G=frame(R,st.s),curve=a1.f.clone().cross(F.f).y/5,lat=st.v*st.v*curve,want=Math.max(-.34,Math.min(.34,lat*.03));st.tilt+=(want-st.tilt)*Math.min(1,dt*5);   // it leans out of the bends, up on two wheels when you are too fast
     const m=new THREE.Matrix4().makeBasis(G.r,G.u,G.f);cart.quaternion.setFromRotationMatrix(m);const rough=Math.min(1,st.v/25);cart.position.set(G.p[0],G.p[1]+.1+Math.random()*.018*rough,G.p[2]);
@@ -3405,7 +3384,7 @@ const MINE=(()=>{
     return{nfx:Math.sin(S.h),nfz:Math.cos(S.h),boosting:fast}}
   function view(dt){const R=st.run,b=7.2+st.v*.05,B=sample(R,Math.max(0,st.s-b)),F=frame(R,st.s),A=sample(R,st.s+10),back=Math.max(0,b-st.s),h=st.under||B[3]===2?2.15:2.9,k=Math.min(1,dt*(10+st.v*.4));
     cam.position.x+=(B[0]-F.f.x*back-cam.position.x)*k;cam.position.z+=(B[2]-F.f.z*back-cam.position.z)*k;cam.position.y+=(B[1]+h-cam.position.y)*k;camLook.set((A[0]+F.p[0])/2,(A[1]+F.p[1])/2+1.25,(A[2]+F.p[2])/2)}
-  function tick(dt){const on=S.veh==='cart'&&!!st.run;cart.visible=on;if(!on)st.dark+=(0-st.dark)*Math.min(1,dt*5);const L=on?Math.max(DN.st.night,st.dark):0;pl.intensity=L*16*(1+Math.sin(T*17)*.06+Math.sin(T*31)*.05);if(on)pl.position.set(cart.position.x+S.vx*.02,cart.position.y+2.1,cart.position.z+S.vz*.02);DN.dim(st.dark);
+  function tick(dt){const on=S.veh==='cart'&&!!st.run&&S.mode!=='view';cart.visible=on;if(!on)st.dark+=(0-st.dark)*Math.min(1,dt*5);const L=on?Math.max(DN.st.night,st.dark):0;pl.intensity=L*16*(1+Math.sin(T*17)*.06+Math.sin(T*31)*.05);if(on)pl.position.set(cart.position.x+S.vx*.02,cart.position.y+2.1,cart.position.z+S.vz*.02);DN.dim(st.dark);
     let any=false;for(let i=0;i<NS;i++){const q=sp[i];if(q.t>0){q.t-=dt;any=true;q.v[1]-=9*dt;for(let j=0;j<3;j++)q.p[j]+=q.v[j]*dt}sa.setXYZW(i,q.p[0],q.t>0?q.p[1]:-999,q.p[2],Math.max(0,q.t*3))}so.visible=any;if(any)sa.needsUpdate=true}
   return{runs,over,load,lay,begin,step,view,tick,st,onTrack,sample,again:()=>begin(runs.indexOf(st.run))}})();
 try{const r=await fetch('data/tracks.json');if(r.ok)MINE.load(await r.json())}catch(e){console.warn('mine cart',e)}
