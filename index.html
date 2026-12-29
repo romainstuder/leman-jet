@@ -2031,14 +2031,28 @@ const FIRE=(()=>{
   const ground=new THREE.Mesh(gg,gm);ground.frustumCulled=false;ground.visible=false;ground.name='Scorched ground';ground.renderOrder=1;scene.add(ground);
   let gi=0,fi=0,bi=0,emit=0;
   const upd=(a,from,n)=>{a.addUpdateRange(from*a.itemSize,n*a.itemSize);a.needsUpdate=true};
-  function scorch(x,z,r){const q=gi++%NG,s=Math.random()*9;for(let j=0;j<GR;j++)for(let i=0;i<GR;i++){const o=q*NV+j*GR+i,u=i/(GR-1),v=j/(GR-1),X=x+(u-.5)*2*r,Z=z+(v-.5)*2*r;gp.setXYZ(o,X,Math.max(heightAt(X,Z),waterLevel(X,Z)-.5)+.28,Z);gu.setXY(o,u,v);gb.setXY(o,T,s)}
+  function scorch(x,z,r,y){const q=gi++%NG,s=Math.random()*9;for(let j=0;j<GR;j++)for(let i=0;i<GR;i++){const o=q*NV+j*GR+i,u=i/(GR-1),v=j/(GR-1),X=x+(u-.5)*2*r,Z=z+(v-.5)*2*r;gp.setXYZ(o,X,(y??Math.max(heightAt(X,Z),waterLevel(X,Z)-.5))+.28,Z);gu.setXY(o,u,v);gb.setXY(o,T,s)}
     upd(gp,q*NV,NV);upd(gu,q*NV,NV);upd(gb,q*NV,NV);ground.visible=true}
   // one seat of fire: r its radius, h how high the flames go, smoke how thick the smoke is
-  function light(x,y,z,r,h,smoke){const q=fi++%MAX;st.fires[q]={x,y,z,r};
-    for(const[C_,n,sm]of[[F,NF,1],[Sm,NS,smoke],[Gl,1,1]]){for(let i=0;i<n;i++){C_.A.setXYZW(q*n+i,x,y,z,r);C_.B.setXYZW(q*n+i,(i+Math.random())/n,T+(C_===F?Math.random()*2:0),h,sm)}upd(C_.A,q*n,n);upd(C_.B,q*n,n);C_.s.visible=true}}
+  function light(x,y,z,r,h,smoke){const q=fi++%MAX;st.fires[q]={q,x,y,z,r};
+    for(const[C_,n,sm]of[[F,NF,1],[Sm,NS,smoke],[Gl,1,1]]){for(let i=0;i<n;i++){C_.A.setXYZW(q*n+i,x,y,z,r);C_.B.setXYZW(q*n+i,(i+Math.random())/n,T+(C_===F?Math.random()*2:0),h,sm)}upd(C_.A,q*n,n);upd(C_.B,q*n,n);C_.s.visible=true}return st.fires[q]}
   // ----- houses
-  const houseH=o=>{if(o.box)return o.box[4]+o.box[3]*.25;if(!o.b)return 12;const rs=GVA_RESTYLE.find(z=>Math.hypot(o.x-z.c[0],o.z-z.c[1])<z.r);return rs?Math.max(rs.h*.7,Math.min(rs.h*1.3,o.b.h>=6?o.b.h:rs.h)):o.b.h};
-  function houseAt(x,z){const i0=Math.floor(x/30),j0=Math.floor(z/30);for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++)for(const o of HOUSES.get(ROAD.key(i,j))||[]){const d=Math.hypot(o.x-x,o.z-z);if(d<o.r*(o.p?1:.85)&&(!o.p||inPolyF(o.p,x,z)))return o}return null}
+  // the height of what stands at each of these points, from the models themselves (NaN: nothing there)
+  const ray=new THREE.Raycaster(),DOWN=new THREE.Vector3(0,-1,0),BS=new THREE.Sphere();
+  function tops(pts){const near=[],[x0,z0]=pts[0],see=o=>{if(!o.visible||o===heli||o===ground||o.material===cm)return;
+      if(o.isMesh&&o.geometry.attributes.position){const w=o.isInstancedMesh?o:o.geometry;if(!w.boundingSphere)w.computeBoundingSphere();BS.copy(w.boundingSphere).applyMatrix4(o.matrixWorld);if(BS.radius<600&&Math.hypot(BS.center.x-x0,BS.center.z-z0)<BS.radius+60)near.push(o)}
+      for(const c of o.children)see(c)};see(scene);
+    return pts.map(([x,z])=>{const g=heliGround(x,z);V3.set(x,g+130,z);ray.set(V3,DOWN);ray.far=128;const h=ray.intersectObjects(near,false)[0];return h?h.point.y:NaN})}
+  // a landmark is listed without its height: the middle one of five points of its roof
+  function markH(o){if(o.top&&T-o.topT<20||o.top&&o.topOk)return o.top;const g=heightAt(o.x,o.z),d=o.r*.4,t=tops([[o.x,o.z],[o.x+d,o.z],[o.x-d,o.z],[o.x,o.z+d],[o.x,o.z-d]]).filter(y=>y-heliGround(o.x,o.z)>3).sort((a,b)=>a-b);o.topT=T;o.topOk=t.length>0;return o.top=t.length?t[t.length>>1]-g:12}
+  const houseH=o=>{if(o.box)return o.box[4]+o.box[3]*.25;if(!o.b||o.own)return markH(o);const rs=GVA_RESTYLE.find(z=>Math.hypot(o.x-z.c[0],o.z-z.c[1])<z.r);return rs?Math.max(rs.h*.7,Math.min(rs.h*1.3,o.b.h>=6?o.b.h:rs.h)):o.b.h};
+  // buildings the fire knows and the car does not need: Chillon, which stands in the lake. Some of its outlines have no model: those do not burn
+  const OWN=[],own=(p,x,z,r,b)=>OWN.push({x,z,r,p,b,own:true});
+  // the deck of the bridge over this point, NaN if there is none
+  function deckAt(x,z){const i0=Math.floor(x/30),j0=Math.floor(z/30);let top=NaN;for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++)for(const k of ROAD.H.get(ROAD.key(i,j))||[]){const n=ROAD.NX[k];if(n<0||ROAD.BR[k]!==1&&ROAD.BR[n]!==1)continue;
+      const ax=ROAD.X[k],az=ROAD.Z[k],dx=ROAD.X[n]-ax,dz=ROAD.Z[n]-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));if(Math.hypot(ax+dx*t-x,az+dz*t-z)>DRV(k))continue;const y=ROAD.Y[k]+(ROAD.Y[n]-ROAD.Y[k])*t;if(!(y<=top))top=y}
+    return top>heliGround(x,z)+2?top:NaN}
+  function houseAt(x,z){for(const o of OWN)if(Math.hypot(o.x-x,o.z-z)<o.r&&inPolyF(o.p,x,z)&&markH(o)&&o.topOk)return o;const i0=Math.floor(x/30),j0=Math.floor(z/30);for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++)for(const o of HOUSES.get(ROAD.key(i,j))||[]){const d=Math.hypot(o.x-x,o.z-z);if(d<o.r*(o.p?1:.85)&&(!o.p||inPolyF(o.p,x,z)))return o}return null}
   const cm=new THREE.MeshBasicNodeMaterial({transparent:true,depthWrite:false,alphaTest:.03,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),chars=[];
   {const l=attribute('lit','vec2'),p=positionWorld,n=texture(noiseT,vec2(p.x.add(p.z).mul(.045),p.y.mul(.07))).r,e=texture(noiseT,vec2(p.x.sub(p.z).mul(.11),p.y.mul(.13).sub(fT.mul(.04)))).r;
    cm.colorNode=vec3(.014,.012,.011).add(vec3(2.6,.55,.05).mul(smoothstep(.6,.74,e)).mul(.55));cm.opacityNode=smoothstep(.12,.5,n.add(l.y.mul(.35))).mul(.94).mul(smoothstep(1,9,fT.sub(l.x)))}
@@ -2054,13 +2068,19 @@ const FIRE=(()=>{
     const g=new THREE.BufferGeometry(),m=P_.length/3,L=new Float32Array(m*2);for(let i=0;i<m;i++){L[2*i]=T;L[2*i+1]=1-Math.min(1,Math.max(0,(P_[3*i+1]-base)/(h+4)))*.3}
     g.setAttribute('position',new THREE.Float32BufferAttribute(P_,3));g.setAttribute('lit',new THREE.BufferAttribute(L,2));const me=new THREE.Mesh(g,cm);me.position.set(cx,0,cz);me.renderOrder=1;me.name='Charred house';scene.add(me);chars.push(me);
     if(chars.length>NC){const old=chars.shift();scene.remove(old);old.geometry.dispose()}}
-  function burnHouse(o){if(o.lit&&T-o.lit<1e9)return;o.lit=Math.max(T,1e-3);st.houses++;const h=houseH(o),y=(o.box?o.box[1]:heightAt(o.x,o.z))+h,n=Math.min(6,Math.max(2,Math.round(o.r/5))),r=Math.min(5.5,1.4+o.r*.28);
+  // only so many fires burn at once and the oldest make room for new ones: a house that has gone out can be lit again
+  function burnHouse(o){if(o.fires&&o.fires.some(f=>st.fires[f.q]===f))return;const first=!o.fires,at=[];o.fires=[];if(first)st.houses++;const h=houseH(o),y=(o.box?o.box[1]:heightAt(o.x,o.z))+h,n=Math.min(6,Math.max(2,Math.round(o.r/5))),r=Math.min(5.5,1.4+o.r*.28);
     for(let i=0;i<n;i++){let x=o.x,z=o.z;for(let k=0;k<14;k++){const a=Math.random()*6.283,d=Math.sqrt(Math.random())*o.r*.8,u=o.x+Math.sin(a)*d,v=o.z+Math.cos(a)*d;if(o.p?inPolyF(o.p,u,v):d<o.r*.6){x=u;z=v;break}}
-      light(x,y-1.2-(i%2)*h*.35,z,r,7+r*1.5,1)}
-    scorch(o.x,o.z,Math.min(40,o.r*1.25));char(o)}
-  function burn(x,z){if(waterLevel(x,z)>heightAt(x,z)+.05||shore(x,z).d<0){for(let i=0;i<3;i++)spawn(x+(Math.random()-.5)*8,waterLevel(x,z)+1,z+(Math.random()-.5)*8,0,9+Math.random()*6,0,2.4,1);return'water'}
-    const o=houseAt(x,z);if(o){burnHouse(o);return'house'}
-    for(const f of st.fires)if((f.x-x)**2+(f.z-z)**2<64)return'lit';
+      at.push([x,z])}
+    const roof=o.box||o.b&&!o.own?null:tops(at);   // on a landmark each fire stands on the roof under it
+    at.forEach(([x,z],i)=>o.fires.push(light(x,roof?(roof[i]>y-h+3?roof[i]:y)-1.2:y-1.2-(i%2)*h*.35,z,r,7+r*1.5,1)));
+    if(first&&!o.own){scorch(o.x,o.z,Math.min(40,o.r*1.25));char(o)}}
+  // y: how high the flames were when they got there; from above by default
+  function burn(x,z,y=1e9){const deck=deckAt(x,z),o=y>deck-3?null:houseAt(x,z),lit=h=>st.fires.some(f=>(f.x-x)**2+(f.z-z)**2<64&&Math.abs(f.y-h)<8);
+    if(y>deck-3){if(lit(deck))return'lit';const r=2+Math.random();light(x,deck-.2,z,r,5+r,.75);scorch(x,z,2.6,deck);return'bridge'}
+    if(o){burnHouse(o);return'house'}
+    if(waterLevel(x,z)>heightAt(x,z)+.05||shore(x,z).d<0){for(let i=0;i<3;i++)spawn(x+(Math.random()-.5)*8,waterLevel(x,z)+1,z+(Math.random()-.5)*8,0,9+Math.random()*6,0,2.4,1);return'water'}
+    if(lit(heightAt(x,z)))return'lit';
     const r=2.6+Math.random()*1.8;light(x,heightAt(x,z)-.2,z,r,5+r,.75);scorch(x,z,r*3.4);return'land'}
   // the nearest open ground to p, wide enough for the wings and for the view from behind (heading h)
   function clearing(p,h){const free=(x,z)=>{if(shore(x,z).d<12||waterLevel(x,z)>heightAt(x,z))return false;for(let a=0;a<12;a++)for(const d of[6,14])if(houseAt(x+Math.sin(a*.5236)*d,z+Math.cos(a*.5236)*d))return false;return !houseAt(x-Math.sin(h)*20,z-Math.cos(h)*20)&&!houseAt(x-Math.sin(h)*26,z-Math.cos(h)*26)};
@@ -2071,20 +2091,21 @@ const FIRE=(()=>{
   let src=null,vol=null;
   function sound(on){if(!ac)return;try{if(!src&&on){const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);let v=0;for(let i=0;i<d.length;i++){v=v*.97+(Math.random()*2-1)*.03;d[i]=v*9+(Math.random()*2-1)*.12}
       src=ac.createBufferSource();src.buffer=b;src.loop=true;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=900;vol=ac.createGain();vol.gain.value=0;src.connect(f);f.connect(vol);vol.connect(ac.destination);src.start()}
-    if(vol)vol.gain.setTargetAtTime(on&&!muted?VOL*.5:0,ac.currentTime,on?.05:.18)}catch(e){}}
+    if(vol)vol.gain.setTargetAtTime(on?VOL*.5:0,ac.currentTime,on?.05:.18)}catch(e){}}
   const SPEED=190,REACH=2.3;   // metres and seconds: how fast and how long the fire flies
-  function update(dt){fT.value=T;const on=S.mode==='free'&&S.veh==='heli'&&HE.kind==='drake'&&!!(K.KeyB||st.touch);if(on!==st.on)sound(on);st.on=on;
+  function update(dt){fT.value=T;const on=S.mode==='free'&&S.veh==='heli'&&HE.kind==='drake'&&!!(K.KeyB||st.touch);const loud=on&&!muted&&!!ac;if(loud!==st.loud)sound(loud);st.loud=loud;st.on=on;
     if(on){const up=Math.max(0,HE.y-heliGround(S.x,S.z));st.aim=Math.min(1.2,.09+up/150);   // the higher it flies, the steeper it aims
       heli.updateMatrixWorld();V3.set(0,-.25,2.6);DK.head.localToWorld(V3);const ca=Math.cos(st.aim),sa=Math.sin(st.aim),hx=Math.sin(S.h),hz=Math.cos(S.h),wx=hx*ca*SPEED+S.vx,wy=-sa*SPEED+HE.vy,wz=hz*ca*SPEED+S.vz;
-      let hit=REACH;for(let t=.02;t<REACH;t+=.02){const x=V3.x+wx*t,y=V3.y+wy*t,z=V3.z+wz*t;if(y<Math.max(heightAt(x,z),waterLevel(x,z))){hit=t;break}if(y<heightAt(x,z)+60){const o=houseAt(x,z);if(o&&y<heightAt(o.x,o.z)+houseH(o)){hit=t;break}}}
-      if(hit<REACH){const j=()=>(Math.random()-.5)*(3+hit*7);due.push([T+hit,V3.x+wx*hit+hx*1.5+j(),V3.z+wz*hit+hz*1.5+j()])}
+      let hit=REACH;for(let t=.02;t<REACH;t+=.02){const x=V3.x+wx*t,y=V3.y+wy*t,z=V3.z+wz*t;if(y<Math.max(heightAt(x,z),waterLevel(x,z))){hit=t;break}const dk=deckAt(x,z);if(y<dk&&y-wy*.02>=dk-.5){hit=t;break}if(y<heightAt(x,z)+60){const o=houseAt(x,z);if(o&&y<heightAt(o.x,o.z)+houseH(o)){hit=t;break}}}
+      if(hit<REACH){const j=()=>(Math.random()-.5)*(3+hit*7);due.push([T+hit,V3.x+wx*hit+hx*1.5+j(),V3.z+wz*hit+hz*1.5+j(),V3.y+wy*hit])}
       else if(up>200&&T-(st.warn||-9)>5){st.warn=T;msg('Too high<small>The flames die out before the ground · Q or ▼ to go down</small>',1.6)}
       emit+=dt*(LITE?75:150);while(emit>=1){emit--;const f=Math.random()*dt,sp=.07*SPEED,q=()=>(Math.random()-.5)*sp;spawn(V3.x+wx*f,V3.y+wy*f,V3.z+wz*f,wx+q(),wy+q(),wz+q(),hit*(.92+Math.random()*.12),0)}}
-    for(let i=due.length-1;i>=0;i--)if(T>=due[i][0]){const[,x,z]=due[i];due.splice(i,1);st.last=burn(x,z)}
-    Gl.s.visible=st.fires.length>0&&NIGHTu.value>.02;
+    for(let i=due.length-1;i>=0;i--)if(T>=due[i][0]){const[,x,z,y]=due[i];due.splice(i,1);st.last=burn(x,z,y)}
+    // by day the glow is not drawn, so nothing sends its changes to the graphics card: drop the list, and send all of it at dusk
+    const glow=st.fires.length>0&&NIGHTu.value>.02;Gl.s.visible=glow;if(!glow||Gl.stale){if(Gl.A.updateRanges.length)Gl.stale=true;for(const a of[Gl.A,Gl.B]){a.clearUpdateRanges();if(glow)a.needsUpdate=true}if(glow)Gl.stale=false}
     let any=false;for(let i=0;i<NB;i++){const p=P[i];if(p.t>=1){if(p.s>=0){Br.A.setW(i,0);p.s=-1}continue}any=true;p.t+=dt/p.l;p.d+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;Br.A.setXYZW(i,p.x,p.y,p.z,p.t>=1?0:p.k?5+p.d*7:.9+p.d*15);Br.B.setXYZW(i,Math.min(1,p.t),Math.max(0,p.s),p.k,0)}
     if(any||Br.s.visible){Br.A.needsUpdate=Br.B.needsUpdate=true;Br.s.visible=any}}
-  return Object.assign(st,{update,burn,clearing,houseAt,houseH,chars})})();
+  return Object.assign(st,{update,burn,clearing,houseAt,houseH,chars,own,deckAt,tops,roar:()=>vol?vol.gain.value:0,waiting:()=>Gl.A.updateRanges.length,glowing:()=>Gl.s.visible})})();
 window.__fire=FIRE;
 window.__tex=()=>{const seen=new Set(),by={};scene.traverse(o=>{const ms=o.material?[].concat(o.material):[];let top=o;while(top.parent&&top.parent!==scene)top=top.parent;const k=(top.name||top.type)+(top.visible?'':'(hidden)');
   for(const m of ms)for(const v of Object.values(m))if(v&&v.isTexture&&!seen.has(v)){seen.add(v);const im=v.image;const w=im&&(im.width||im.videoWidth)||0,h=im&&(im.height||im.videoHeight)||0;by[k]=(by[k]||0)+w*h*4*1.33/1e6}});
@@ -2144,8 +2165,9 @@ function heliStep(dt,thr,steer,boost){
   const rpm=HE.landed&&up<=0&&HE.v<1?14:42;HE.rotor.rotation.y+=dt*rpm;HE.tail.rotation.x+=dt*rpm*2.2;
   const fast=rpm>20;HE.blur.material.opacity=fast?.16:0;for(const b of HE.rotM)b.visible=!fast||Math.sin(T*30)>-.6;
   S.vx=fx*HE.v;S.vz=fz*HE.v;return{nfx:fx,nfz:fz,boosting}}
-window.__heli={HE,DF,step:(...a)=>heliStep(...a),K};let heliUp=false,heliDn=false;
-for(const[id,set]of[['heliUp',v=>heliUp=v],['heliDn',v=>heliDn=v],['fireBtn',v=>FIRE.touch=v]]){const b=document.getElementById(id);
+window.__heli={HE,DF,step:(...a)=>heliStep(...a),K};let heliUp=false,heliDn=false;const HELD=[];
+for(let[id,set]of[['heliUp',v=>heliUp=v],['heliDn',v=>heliDn=v],['fireBtn',v=>FIRE.touch=v]]){const b=document.getElementById(id);let held=false;const put=set;set=v=>{held=v;put(v)};
+  HELD.push(()=>{if(held&&!b.getClientRects().length)set(false)});   // hidden under the finger: no pointerup may come
   b.addEventListener('pointerdown',e=>{set(true);e.preventDefault()});for(const ev of['pointerup','pointercancel','pointerleave'])b.addEventListener(ev,()=>set(false))}
 // is this point inside a building? They are listed as for the car and the walker: look one 30 m cell round the point
 function inHouse(x,z){const i0=Math.floor(x/30),j0=Math.floor(z/30);for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++)for(const o of HOUSES.get(ROAD.key(i,j))||[])if(Math.hypot(o.x-x,o.z-z)<o.r&&(!o.p||inPolyF(o.p,x,z)))return true;return false}
@@ -3610,7 +3632,7 @@ function buildFeatures(){
     let a=1e9,b=-1e9,c=1e9,d=-1e9;for(let i=0;i<p.length;i+=2){a=Math.min(a,p[i]);b=Math.max(b,p[i]);c=Math.min(c,p[i+1]);d=Math.max(d,p[i+1])}
     for(let i=Math.floor(a/30);i<=Math.floor(b/30);i++)for(let j=Math.floor(c/30);j<=Math.floor(d/30);j++)if(Math.abs(i-i0)>1||Math.abs(j-j0)>1){o.w=1;BIG.push([put,i,j])}};
   for(const b of FEAT.buildings){const p=b.p,n=p.length/2;if(n<3)continue;let cx=0,cz=0;for(let i=0;i<n;i++){cx+=p[2*i];cz+=p[2*i+1]}cx/=n;cz/=n;
-    if(nearMark(cx,cz))continue;const real=featCovers(cx,cz);if(!real&&(inMTX(cx,cz)||nearHouse(cx,cz)))continue;
+    if(nearMark(cx,cz)){if(Math.hypot(cx-CH[0],cz-CH[1])<70)FIRE.own(p,cx,cz,Math.max(...p.map((v,i)=>i%2?0:Math.hypot(v-cx,p[i+1]-cz)))+1,b);continue}const real=featCovers(cx,cz);if(!real&&(inMTX(cx,cz)||nearHouse(cx,cz)))continue;
     let r=0;for(let i=0;i<n;i++)r=Math.max(r,Math.hypot(p[2*i]-cx,p[2*i+1]-cz));
     if(dorCovers(cx,cz))continue;
     if(inReal(cx,cz)){solid(p,cx,cz,r+1,b);continue}
@@ -3720,7 +3742,7 @@ buildMontreux().then(buildBlonay);buildGeneva();buildDorigny().then(buildCampusL
 buildFeatures();
 // unlit markers, spray and foam keep their true colours under tone mapping
 scene.traverse(o=>{const m=o.material;if(m&&m.isMeshBasicMaterial&&m!==wMat)m.toneMapped=false});
-MINE.lay();LIFE.push(MINE.tick,FIRE.update);SQUARES.cut();
+MINE.lay();LIFE.push(...HELD,MINE.tick,FIRE.update);SQUARES.cut();
 $('load').innerHTML='Rendering with '+BACKEND+(LITE?' · lite mode for Firefox (<a href="?full" style="color:inherit">full quality</a>)':'');window.__ready=true;$('free').disabled=!CITIES[CITY].water;$('raceBtn').disabled=false;$('viewBtn').disabled=false;$('carBtn').disabled=false;$('planeBtn').disabled=false;$('snowBtn').addEventListener('click',()=>SR.kind('sea'),true);document.querySelectorAll('#cartRuns button').forEach(b=>{b.disabled=!MINE.runs[+b.dataset.r];b.onclick=()=>{cartMenu(false);b.blur();if(S.mode==='snow')SNOW.exit();MINE.begin(+b.dataset.r)}});$('srBtn').disabled=false;$('srBtn').onclick=()=>{const c=CITIES[CITY];start('free');srStart(c);msg(c.runway?'SR-71 Blackbird · '+c.name+'<small>Hold BOOST, then stick up at 380 km/h</small>':'SR-71 Blackbird · over '+c.name+'<small>Stick up to climb · hold BOOST for 3529.6 km/h · it lands at Sion airport</small>',4)};$('dragonBtn').disabled=false;$('dragonBtn').onclick=()=>{const c=CITIES[CITY];start('free');toHeli(c.heli||c.walk,c.face??c.rh,false,'dragon');msg('Dragonfly · '+c.name+'<small>E / ▲ to lift off · W faster · BOOST up to 1500 km/h: the wings fold back · lands on ground or water</small>',4)};
 $('drakeBtn').disabled=false;$('drakeBtn').onclick=()=>{const c=CITIES[CITY];start('free');toHeli(c.heli||c.walk,c.face??c.rh,false,'drake');msg('Dragon · '+c.name+'<small>E / ▲ to take off · W faster · hold B or FIRE to breathe fire</small>',4)};$('heliBtn').disabled=false;$('heliBtn').onclick=()=>{const c=CITIES[CITY];start('free');toHeli(c.heli||c.walk,c.face??c.rh,false,'heli');msg('Helicopter · '+c.name+'<small>E / ▲ to lift off · Q / ▼ down · W faster, S slower · BOOST up to 1000 km/h</small>',4)};$('walkBtn').disabled=false;$('walkBtn').onclick=()=>{const c=CITIES[CITY];start('free');startWalk(c.walk,c.face??c.rh);msg('On foot · '+c.name+'<small>W/S to walk · left/right to turn · Shift or BOOST to run</small>',3)};$('planeBtn').onclick=()=>{const c=CITIES[CITY];start('free');SR.kind('sea');if(c.runway){place(c.runway,c.rwh);toPlane('runway');msg('Seaplane on wheels · '+c.name+'<small>Hold the stick up or BOOST: take off at about 270 km/h</small>',4);return}if(c.water){place(c.water,c.ph);toPlane(true)}else{place(c.walk,c.ph);toPlane(false)}msg(c.water?'Seaplane<small>Hold the stick up or BOOST to take off · left/right to bank</small>':'Seaplane · over '+c.name+'<small>Stick up to climb · left/right to bank · Lake Geneva is '+(()=>{let d=1e9,b=null;for(const k of['geneve','lausanne','montreux']){const w=CITIES[k].water,e=Math.hypot(w.x-S.x,w.z-S.z);if(e<d){d=e;b=w}}const a=Math.atan2(b.x-S.x,-(b.z-S.z))*180/Math.PI,dir=['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round(((a+360)%360)/45)%8];return Math.round(d/1000)+' km '+dir})()+'</small>',3.5)};$('snowBtn').disabled=false;$('snowBtn').onclick=()=>SNOW.enter();
 last=performance.now();R.setAnimationLoop(frame);

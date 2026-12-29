@@ -34,7 +34,10 @@ def game():
                     raise
                 pytest.skip("no browser: uv run playwright install chromium")
             page = browser.new_page(viewport={"width": 640, "height": 400})
-            page.goto(f"http://127.0.0.1:{server.server_port}/index.html?lite", wait_until="commit")
+            page.goto(
+                f"http://127.0.0.1:{server.server_port}/index.html?lite&time=12",
+                wait_until="commit",
+            )
             page.wait_for_function("window.__ready === true", timeout=90000)
             yield page
             browser.close()
@@ -307,7 +310,7 @@ def test_dragon_fire_burns_on_without_it(page):
 def test_what_burns(page):
     house, twice, water = page.evaluate(
         """() => {const F = __fire, {S, FEAT} = __leman;
-          const b = FEAT.buildings.find(b => {const o = F.houseAt(b.p[0], b.p[1]); return o && o.p && !o.lit});
+          const b = FEAT.buildings.find(b => {const o = F.houseAt(b.p[0], b.p[1]); return o && o.p && !o.own && !o.fires});
           const o = F.houseAt(b.p[0], b.p[1]), n = F.houses, c = F.chars.length;
           const r = F.burn(b.p[0], b.p[1]), once = F.houses - n, black = F.chars.length - c;
           F.burn(b.p[0], b.p[1]);
@@ -317,3 +320,132 @@ def test_what_burns(page):
     assert house == ["house", 1, 1]
     assert twice == 1
     assert water == ["water", 0]
+
+
+def test_burnt_out_house_can_be_lit_again(page):
+    burning, out, again = page.evaluate(
+        """() => {const F = __fire, {FEAT} = __leman, max = 160;
+          const list = FEAT.buildings.filter(b => {const o = F.houseAt(b.p[0], b.p[1]); return o && o.p && !o.own && !o.fires});
+          const b = list[0], o = F.houseAt(b.p[0], b.p[1]), alight = () => o.fires.filter(f => F.fires.includes(f)).length;
+          F.burn(b.p[0], b.p[1]);
+          const first = alight();
+          for (let i = 1; alight() && i < max; i++) F.burn(list[i].p[0], list[i].p[1]);
+          const out = alight();
+          F.burn(b.p[0], b.p[1]);
+          return [first, out, alight()]}"""
+    )
+    assert burning > 0
+    assert out == 0
+    assert again == burning
+
+
+def test_chillon_burns_on_its_roofs(page):
+    page.evaluate("() => {const v = __views[0].at(); __leman.S.x = v.x; __leman.S.z = v.z}")
+    what, heights = page.evaluate(
+        """() => {const F = __fire, v = __views[0].at(), {FEAT, heightAt} = __leman;
+          const b = FEAT.buildings.find(b => {const o = F.houseAt(b.p[0], b.p[1]);
+            return o && o.own && Math.hypot(b.p[0] - v.x, b.p[1] - v.z) < 60});
+          if (!b) return ['no building', []];
+          const o = F.houseAt(b.p[0], b.p[1]), r = F.burn(b.p[0], b.p[1]);
+          return [r, o.fires.map(f => f.y - Math.max(0, heightAt(f.x, f.z)))]}"""
+    )
+    assert what == "house"
+    assert heights and min(heights) > 3
+
+
+def test_landmark_burns_on_its_roof(page):
+    click(page, "free")
+    low = page.evaluate(
+        """() => {const F = __fire, {S, heightAt} = __leman, bad = [];
+          let tall = 0;
+          for (let x = -900; x <= 900; x += 6) for (let z = -900; z <= 900; z += 6) {
+            const o = F.houseAt(S.x + x, S.z + z);
+            if (!o || o.p || o.box || o.seen) continue;
+            o.seen = true;
+            const roof = F.tops([[o.x, o.z]])[0] - heightAt(o.x, o.z);
+            if (!(roof > 16)) continue;
+            tall++;
+            F.burn(o.x, o.z);
+            for (const f of o.fires) {
+              const top = F.tops([[f.x, f.z]])[0];
+              if (f.y < top - 3) bad.push([o.x, o.z, f.y, top]);
+            }
+          }
+          return [tall, bad]}"""
+    )
+    assert low[0] > 0
+    assert low[1] == []
+
+
+BRIDGE = """() => {const F = __fire, {ROAD, heightAt, shore} = __leman;
+  for (let k = 0; k < ROAD.m; k++) if (ROAD.BR[k] === 1 && ROAD.CL[k] <= 1 && shore(ROAD.X[k], ROAD.Z[k]).d > 20) {
+    const x = ROAD.X[k], z = ROAD.Z[k], deck = F.deckAt(x, z), ground = heightAt(x, z);
+    if (deck > ground + 15) return {k, x, z, deck, ground}}}"""
+
+
+def test_fire_stays_on_a_bridge(page):
+    b = page.evaluate(BRIDGE)
+    over, under = page.evaluate(
+        """b => [[__fire.burn(b.x, b.z), __fire.fires.at(-1)], [__fire.burn(b.x, b.z, b.ground + 1), 0]]
+             .map(([r]) => r)""",
+        b,
+    )
+    assert over == "bridge"
+    assert under in ("land", "water", "house")  # flying below the deck
+    # and the breath itself stops at the deck: hover over the bridge and breathe along it
+    click(page, "drakeBtn")
+    page.evaluate(
+        """b => {const {S, ROAD} = __leman, H = __heli.HE, n = ROAD.NX[b.k];
+             S.h = Math.atan2(ROAD.X[n] - b.x, ROAD.Z[n] - b.z); S.x = b.x; S.z = b.z;
+             H.y = b.deck + 25; H.landed = false; H.v = H.vy = 0; __fire.last = null}""",
+        b,
+    )
+    page.keyboard.down("b")
+    try:
+        page.wait_for_function("__fire.last === 'bridge'", timeout=10000)
+    finally:
+        page.keyboard.up("b")
+
+
+def test_sound_off_silences_the_roar(page):
+    click(page, "drakeBtn")
+    page.evaluate("() => {__heli.HE.y += 60; __heli.HE.landed = false}")
+    page.mouse.click(320, 200)  # a browser plays nothing before the first click
+    if "off" in page.inner_text("#muteBtn"):
+        click(page, "muteBtn")
+    else:
+        click(page, "muteBtn")
+        click(page, "muteBtn")
+    page.keyboard.down("b")
+    page.wait_for_function("__fire.roar() > .2", timeout=10000)
+    click(page, "muteBtn")
+    page.wait_for_function("__fire.roar() < .01", timeout=10000)
+    assert page.evaluate("__fire.on")
+    click(page, "muteBtn")
+    page.wait_for_function("__fire.roar() > .2", timeout=10000)
+    page.keyboard.up("b")
+
+
+def test_fire_button_lets_go_when_the_vehicle_changes(page):
+    click(page, "drakeBtn")
+    page.evaluate(
+        """() => {const b = document.getElementById('fireBtn'); b.style.display = 'block';
+             b.dispatchEvent(new PointerEvent('pointerdown', {pointerId: 1}))}"""
+    )
+    page.wait_for_function("__fire.on")
+    page.evaluate("document.getElementById('fireBtn').style.display = 'none'")
+    page.wait_for_function("!__fire.on && !__fire.touch", timeout=5000)
+    page.evaluate("document.getElementById('fireBtn').style.display = ''")
+
+
+def test_glow_changes_do_not_pile_up_by_day(page):
+    click(page, "free")
+    page.wait_for_timeout(300)
+    waiting = page.evaluate(
+        """() => {const F = __fire, {S} = __leman;
+          for (let i = 0; i < 40; i++) F.burn(S.x + 300 + i * 12, S.z - 300 - i * 12);
+          return F.waiting()}"""
+    )
+    assert waiting > 5
+    assert not page.evaluate("__fire.glowing()")  # the tests play by day
+    page.wait_for_function("__fire.waiting() === 0", timeout=5000)
