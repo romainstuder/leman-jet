@@ -185,7 +185,11 @@ def add(data, target=None, kind=None, comp=5126, minmax=False):
 assert not any(k in J["nodes"][0] for k in ("matrix", "rotation", "scale", "translation")), (
     "model node is transformed"
 )
-mi = next(i for i, m in enumerate(J["materials"]) if m["name"] == "chillon_wall")
+mi = next((i for i, m in enumerate(J["materials"]) if m["name"] == "chillon_wall"), None)
+if mi is None:
+    sys.exit(
+        f"{os.path.relpath(BASE, ROOT)} was built by tools/castle, whose walls are numbered differently: use  uv run python tools/castle/apply_marks.py chillon"
+    )
 prim = next(p for p in J["meshes"][0]["primitives"] if p["material"] == mi)
 P = read(prim["attributes"]["POSITION"])
 N = read(prim["attributes"]["NORMAL"])

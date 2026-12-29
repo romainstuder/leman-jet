@@ -1,5 +1,8 @@
 > **Superseded by `tools/castle/`**, which builds any castle the same way (`castle.py chillon` rebuilds this one,
 > with its bridge, flag and photo marks in `tools/castle/sites/chillon/`). These scripts are kept for reference.
+> The model in `data/` is built by `tools/castle/`, so put photo marks on it with
+> `uv run python tools/castle/apply_marks.py chillon`. The `apply_marks.py` here only works on a model from
+> `build_chillon.py`, and stops with a message on any other.
 
 # Château de Chillon from the survey
 
