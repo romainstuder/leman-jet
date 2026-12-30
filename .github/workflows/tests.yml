@@ -4,14 +4,15 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch: # by hand: the game's own tests as well
 
 permissions:
   contents: read
 
 jobs:
-  tests:
-    runs-on: macos-latest # tests/test_game.py starts Chromium with Metal
-    timeout-minutes: 30
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.4.2
@@ -20,5 +21,17 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run ty check
       - run: node --check tools/bake.js && node --check tools/geo_core.js
+      - run: uv run pytest tests/test_tools.py
+
+  # tests/test_game.py needs a graphics card, so a Mac: on Linux it is far too slow. Macs are often not to be had,
+  # so this runs only when started by hand (Actions > Tests > Run workflow); run it on your own computer before a push
+  game:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
       - run: uv run playwright install chromium
-      - run: uv run pytest
+      - run: uv run pytest tests/test_game.py
