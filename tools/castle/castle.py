@@ -45,6 +45,8 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+sys.path.append(os.path.dirname(HERE))
+import ktx2
 
 WORDS = ("chateau", "schloss", "castello", "burg", "chasté", "chaste")
 
@@ -289,7 +291,7 @@ def main():
     T = lambda f: os.path.join(HERE, f)
     if "fetch" in todo and (
         a.refetch
-        or not os.path.exists(os.path.join(bd, "dsm.npy"))
+        or not os.path.exists(os.path.join(bd, "top.npy"))  # the last file fetch.py writes
         or json.load(open(os.path.join(bd, "box.json")))
         != dict(zip(("e0", "n0", "e1", "n1"), S["box"]))
     ):
@@ -436,7 +438,7 @@ def main():
         S.get("area")
         and a.start != "render"
         and os.path.exists(fo)
-        and (a.refetch or not os.path.isdir(os.path.join(ROOT, "data", f"ortho_{slug}")))
+        and (a.refetch or not ktx2.fetched(slug))
     ):
         tl = Transformer.from_crs(2056, 4326, always_xy=True)
         b_ = S["box"]  # the aerial photo on the ground

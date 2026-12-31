@@ -4,6 +4,7 @@ uv run playwright install chromium      once, for the browser
 """
 
 import functools
+import math
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -17,6 +18,20 @@ STATE = "[__leman.S.mode, __leman.S.veh]"
 
 
 class Quiet(SimpleHTTPRequestHandler):
+    cut = set()  # files that break off halfway, the first time they are asked for
+
+    def do_GET(self):
+        name = self.path.lstrip("/")
+        if name not in self.cut:
+            return super().do_GET()
+        self.cut.remove(name)
+        data = (ROOT / name).read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data[: len(data) // 2])
+        self.close_connection = True
+
     def log_message(self, format, *args):
         pass
 
@@ -573,3 +588,33 @@ def test_a_landed_plane_is_not_on_the_water(page):
     page.wait_for_function(f"{text}.startsWith('On the runway · Sion')", timeout=5000)
     page.evaluate(put, 120)
     page.wait_for_function(f"{text}.startsWith('On the ground · Sion')", timeout=5000)
+
+
+def test_files_that_break_off_are_fetched_again(fails_once):
+    Quiet.cut |= {"features.json", "hmap_sion.bin"}
+    p, _ = fails_once()
+    assert not Quiet.cut
+    assert p.evaluate("__leman.ROAD.m") > 1e6
+
+
+def test_reset_brings_the_jet_ski_back_to_its_town(page):
+    where = "[__leman.S.x, __leman.S.z]"
+    page.evaluate("document.querySelector('#cities [data-c=geneve]').click()")
+    try:
+        click(page, "free")
+        x, z = page.evaluate(where)
+        page.evaluate("() => {__leman.S.x += 3000}")
+        page.keyboard.press("r")
+        a, b = page.evaluate(where)
+        assert math.hypot(a - x, b - z) < 100
+    finally:
+        page.evaluate("document.querySelector('#cities [data-c=montreux]').click()")
+
+
+def test_menu_calls_off_the_countdown(page):
+    click(page, "raceBtn")
+    page.wait_for_function("document.getElementById('msg').textContent === '2'", timeout=5000)
+    click(page, "menuBtn")
+    assert page.evaluate("__leman.S.lock") == 0
+    page.wait_for_timeout(300)
+    assert page.inner_text("#msg") == "2"  # it counts no further

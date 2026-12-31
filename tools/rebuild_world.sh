@@ -67,7 +67,8 @@ towns() {
   $PY -c 'import json, sys; sys.exit("fine" not in json.load(open("data/ortho.json"))["tanay"])' ||
     $PY $S/fetch_ortho.py tanay --bbox 6.7907,46.3126,6.8841,46.3769 --tile 512 --res 1 --ring
   $PY tools/realistic/trees.py tanay --grow 600
-  [ -d data/ortho_dorigny ] || $PY $S/fetch_ortho.py dorigny --bbox 6.555,46.513,6.592,46.530
+  $PY -c 'import sys; sys.path.append("tools"); import ktx2; sys.exit(not ktx2.fetched("dorigny"))' ||
+    $PY $S/fetch_ortho.py dorigny --bbox 6.555,46.513,6.592,46.530
 }
 
 castles() {   # settings: tools/castle/sites/<castle>/site.json

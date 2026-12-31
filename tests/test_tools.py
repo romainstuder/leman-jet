@@ -156,6 +156,15 @@ def test_ktx2_tile_comes_back_the_right_way_up(ktx2, tmp_path):
     assert ktx2.read_tile(folder, 5, 5) is None
 
 
+def test_half_fetched_photos_are_fetched_again(ktx2, tmp_path, monkeypatch):
+    monkeypatch.setattr(ktx2, "ROOT", tmp_path)
+    (tmp_path / "data" / "ortho_x").mkdir(parents=True)
+    assert not ktx2.fetched("x")  # broken off: the folder is there, the area is not listed
+    (tmp_path / "data" / "ortho.json").write_text(json.dumps({"x": {}, "y": {}}))
+    assert ktx2.fetched("x")
+    assert not ktx2.fetched("y")  # listed, but the photos are gone
+
+
 def test_ktx2_model_and_its_jpeg_copy(ktx2, tmp_path):
     buf = io.BytesIO()
     flag((62, 33)).save(buf, "JPEG")  # sides that are no multiple of 4

@@ -307,7 +307,8 @@ def main():
         if not os.path.exists(path):
             try:
                 data = get(p["url"])
-                open(path, "wb").write(data)
+                open(path + ".part", "wb").write(data)
+                os.replace(path + ".part", path)
             except Exception as e:
                 print("   skipped", p["title"], e, flush=True)
                 return None
