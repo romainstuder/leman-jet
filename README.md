@@ -41,10 +41,6 @@ python3.13 build_blonay.py && python3.13 bake_blonay.py   # Blonay castle and vi
 
 Runs on WebGPU where the browser supports it, with an automatic WebGL 2 fallback. Uses [three.js](https://threejs.org) r187 from the jsDelivr CDN.
 
-## The dragon
-
-It flies exactly like the dragonfly: it hovers, lands on ground or water and reaches 1500 km/h. Hold B (or the FIRE button) to breathe fire on what lies ahead. The higher it flies, the steeper it aims; from more than about 400 m up the flames die out before the ground. Houses burn and turn black, fields and roads are scorched, and the lake only steams. Fires and smoke last until the page is reloaded, up to 360 seats of fire at once (160 in light mode); past that the oldest go out.
-
 ## Textures
 
 New textures are KTX2: about the size of a JPEG, but they stay compressed in video memory and take an eighth of it there.
