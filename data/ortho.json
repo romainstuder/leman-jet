@@ -144,7 +144,8 @@
     -25
    ]
   ],
-  "source": "SWISSIMAGE 10 cm © swisstopo"
+  "source": "SWISSIMAGE 10 cm \u00a9 swisstopo",
+  "ext": "ktx2"
  },
  "delemont": {
   "size": 512.0,
@@ -295,7 +296,8 @@
     -207
    ]
   ],
-  "source": "SWISSIMAGE 10 cm © swisstopo"
+  "source": "SWISSIMAGE 10 cm \u00a9 swisstopo",
+  "ext": "ktx2"
  },
  "riviera": {
   "size": 768.0,
@@ -626,7 +628,8 @@
     -6
    ]
   ],
-  "source": "SWISSIMAGE 10 cm © swisstopo"
+  "source": "SWISSIMAGE 10 cm \u00a9 swisstopo",
+  "ext": "ktx2"
  },
  "gruyeres_village": {
   "size": 256.0,
@@ -697,7 +700,8 @@
     -79
    ]
   ],
-  "source": "SWISSIMAGE 10 cm © swisstopo"
+  "source": "SWISSIMAGE 10 cm \u00a9 swisstopo",
+  "ext": "ktx2"
  },
  "grandvaux": {
   "size": 512.0,
@@ -1028,7 +1032,8 @@
     -17
    ]
   ],
-  "source": "SWISSIMAGE 10 cm © swisstopo"
+  "source": "SWISSIMAGE 10 cm \u00a9 swisstopo",
+  "ext": "ktx2"
  },
  "chardonne": {
   "size": 512.0,
@@ -1231,7 +1236,8 @@
     -14
    ]
   ],
-  "source": "SWISSIMAGE 10 cm © swisstopo"
+  "source": "SWISSIMAGE 10 cm \u00a9 swisstopo",
+  "ext": "ktx2"
  },
  "morges": {
   "size": 512.0,
@@ -1562,7 +1568,8 @@
     -20
    ]
   ],
-  "source": "SWISSIMAGE 10 cm © swisstopo"
+  "source": "SWISSIMAGE 10 cm \u00a9 swisstopo",
+  "ext": "ktx2"
  },
  "sion": {
   "size": 614.4,
@@ -1893,7 +1900,8 @@
     35
    ]
   ],
-  "source": "SWISSIMAGE 10 cm © swisstopo"
+  "source": "SWISSIMAGE 10 cm \u00a9 swisstopo",
+  "ext": "ktx2"
  },
  "tanay": {
   "size": 512.0,
@@ -2854,7 +2862,8 @@
     14
    ]
   ],
-  "source": "SWISSIMAGE 10 cm © swisstopo"
+  "source": "SWISSIMAGE 10 cm \u00a9 swisstopo",
+  "ext": "ktx2"
  },
  "tanay_hamlet": {
   "size": 256.0,
@@ -2961,6 +2970,7 @@
     25
    ]
   ],
-  "source": "SWISSIMAGE 10 cm © swisstopo"
+  "source": "SWISSIMAGE 10 cm \u00a9 swisstopo",
+  "ext": "ktx2"
  }
 }
