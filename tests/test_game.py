@@ -490,19 +490,21 @@ def test_big_ktx2_texture_is_halved_in_every_copy(page):
 
 @pytest.fixture
 def fails_once(page):
-    """Opens the game again in a page where the first request for a file is refused."""
+    """Opens the game again in a page where the first request for each of these files is refused."""
     pages = []
 
-    def start(name):
+    def start(*names):
         p = page.context.browser.new_page(viewport={"width": 320, "height": 200})
         pages.append(p)
         asked = []
 
         def answer(route):
-            asked.append(route.request.url)
-            route.fulfill(status=503, body="") if len(asked) == 1 else route.continue_()
+            url = route.request.url
+            asked.append(url)
+            route.fulfill(status=503, body="") if asked.count(url) == 1 else route.continue_()
 
-        p.route(f"**/{name}", answer)
+        for name in names:
+            p.route(f"**/{name}", answer)
         p.goto(page.url, wait_until="commit")
         p.wait_for_function("window.__ready === true", timeout=90000)
         return p, asked
@@ -540,3 +542,34 @@ def test_textures_come_although_the_decoder_failed_once(fails_once):
     assert len(asked) == 2
     p.evaluate("() => {document.getElementById('viewBtn').click(); __setView(0)}")
     p.wait_for_function("window.__ST?.chillon?.state === 'on'", timeout=30000)
+
+
+def test_the_world_is_whole_although_every_file_failed_once(fails_once):
+    files = ["geo.json", "features.json", "hmap.json", "hmap_sion.bin", "montreux.glb"]
+    files += [f"data/{n}.json" for n in ("realistic", "starts", "tracks")]
+    p, asked = fails_once(*files)
+    p.wait_for_function("Object.keys(window.__ST || {}).length > 10", timeout=30000)
+    for _ in range(50):  # the last ones may still be in their pause
+        if len(asked) >= 2 * len(files):
+            break
+        p.wait_for_timeout(200)
+    for f in files:
+        assert len([u for u in asked if u.endswith("/" + f)]) == 2, f
+    assert p.evaluate("__leman.ROAD.m") > 1e6  # features.json
+    assert p.evaluate("document.querySelectorAll('#cities [data-c]').length") > 3  # starts.json
+    assert p.evaluate("__mine().runs.length") == 3  # tracks.json
+
+
+def test_a_landed_plane_is_not_on_the_water(page):
+    click(page, "srBtn")
+    text = "document.getElementById('loc').textContent"
+    put = """off => {const {S, FEAT, P, heightAt} = __leman, PL = __plane.PL, [sx, sz] = P(7.327, 46.219);
+        let best = 1e18, q; for (const {p} of FEAT.runways) for (let i = 0; i + 3 < p.length; i += 2) {
+          const x = (p[i] + p[i + 2]) / 2, z = (p[i + 1] + p[i + 3]) / 2, d = (x - sx) ** 2 + (z - sz) ** 2;
+          if (d < best) {best = d; q = [x, z, Math.atan2(p[i + 2] - p[i], p[i + 3] - p[i + 1])]}}
+        S.h = q[2]; S.x = q[0] + Math.cos(S.h) * off; S.z = q[1] - Math.sin(S.h) * off;
+        PL.y = heightAt(S.x, S.z); PL.v = PL.pitch = PL.roll = 0; PL.air = false; PL.land = true}"""
+    page.evaluate(put, 0)
+    page.wait_for_function(f"{text}.startsWith('On the runway · Sion')", timeout=5000)
+    page.evaluate(put, 120)
+    page.wait_for_function(f"{text}.startsWith('On the ground · Sion')", timeout=5000)

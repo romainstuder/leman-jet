@@ -143,13 +143,19 @@ import {ssgi} from 'three/addons/tsl/display/SSGINode.js';
 import {traa} from 'three/addons/tsl/display/TRAANode.js';
 import {bloom} from 'three/addons/tsl/display/BloomNode.js';
 {
+// ---------- Loading: one bad moment of the network must not cost the whole visit ----------
+const retryIn=n=>Math.min(60,3*2**n)*1000;   // after n failures in a row: 3 s, 6 s, 12 s ... at most a minute
+// tries again after 1.5 s, 3 s, 6 s ... at most half a minute apart
+async function again(work,tries=Infinity){for(let n=1;;n++)try{return await work()}catch(e){if(n>=tries)throw e;await new Promise(r=>setTimeout(r,retryIn(n-1)/2))}}
+// fetch, asked again (about 10 s in all) while the server is busy or out of reach; a file that is not there (404) is not asked for again
+function file(url,tries=4){let n=0;return again(async()=>{const r=await fetch(url);if(++n<tries&&(r.status>=500||r.status===429))throw new Error(r.status);return r},tries)}
 // ---------- Geography ----------
 const KM=1000, LON0=6.55, LAT0=46.40;   // true scale: 1 unit = 1 m
 const P=(lon,lat)=>[(lon-LON0)*76.6*KM,-(lat-LAT0)*111.2*KM];
 // real lake outline and road network from OpenStreetMap (© OpenStreetMap contributors, ODbL), pre-projected to game units
-const GEO=await fetch('geo.json').then(r=>{if(!r.ok)throw new Error(r.status===404?'its map files are missing. Open the whole game folder through its web address, not index.html on its own':'map data '+r.status);return r.json()});
+const GEO=await file('geo.json').then(r=>{if(!r.ok)throw new Error(r.status===404?'its map files are missing. Open the whole game folder through its web address, not index.html on its own':'map data '+r.status);return r.json()});
 // optional: features extracted from topographic map pieces by tools/mapextract (game metres)
-let FEAT=null;try{const r=await fetch('features.json');if(r.ok){let buf=await r.arrayBuffer();const m=new Uint8Array(buf,0,2);   // plain or gzipped JSON
+let FEAT=null;try{const r=await file('features.json');if(r.ok){let buf=await r.arrayBuffer();const m=new Uint8Array(buf,0,2);   // plain or gzipped JSON
   if(m[0]===0x1f&&m[1]===0x8b)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();FEAT=JSON.parse(new TextDecoder().decode(buf))}}catch(e){console.warn('features',e)}
 // geo.json is stored in the old 1:20 game units: bring everything to metres
 {const k=20,sc=a=>{for(let i=0;i<a.length;i++)a[i]*=k};sc(GEO.lake);for(const r of GEO.roads)sc(r.p);for(const l of GEO.border.line)sc(l);sc(GEO.border.swiss);for(const q of GEO.border.posts){q[0]*=k;q[1]*=k}
@@ -255,8 +261,8 @@ function gruCrest(s){if(s<-55)return 84*sm(-205,-85,s)+2*sm(-60,-50,s);if(s<35)r
 function gruHill(x,z){const[s,q]=GRU.L(x,z);if(s<-260||s>520||Math.abs(q)>240)return 0;
   const top=s<35?38:28,fall=q>0?58:86;return gruCrest(s)*(1-sm(top,top+fall,Math.abs(q)))}
 // ---------- Terrain: true-scale height grids (baked offline), streamed onto camera-following LOD rings on the GPU ----------
-const HM=await (async()=>{const meta=await fetch('hmap.json').then(r=>{if(!r.ok)throw new Error('terrain data '+r.status);return r.json()});const out=[];
-  for(const m of meta.maps){let buf=await fetch(m.name+'.bin').then(r=>{if(!r.ok)throw new Error('terrain '+r.status);return r.arrayBuffer()});
+const HM=await (async()=>{const meta=await file('hmap.json').then(r=>{if(!r.ok)throw new Error('terrain data '+r.status);return r.json()});const out=[];
+  for(const m of meta.maps){let buf=await file(m.name+'.bin').then(r=>{if(!r.ok)throw new Error('terrain '+r.status);return r.arrayBuffer()});
     const b=new Uint8Array(buf,0,2);if(b[0]===0x1f&&b[1]===0x8b)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     const d=new Uint16Array(buf),N=m.W*m.H,f=new Float32Array(N),half=new Uint16Array(N);
     for(let j=0;j<m.H;j++){let p=0;for(let i=0;i<m.W;i++){const k=j*m.W+i;p=(p+d[k])&65535;const h=p/8-400;f[k]=h;half[k]=THREE.DataUtils.toHalfFloat(h)}}
@@ -1728,10 +1734,10 @@ const CITIES={
   montreux:{name:'Montreux',water:PSTART,wh:-.8,ph:-1.2,road:CSTART,rh:-2.3,walk:XZ(P(6.9113,46.4343)),
     t:{free:'Off the Montreux quays',plane:'Take off from the water off Montreux',car:'Grand-Rue, Montreux',walk:'Grand-Rue and the Marché couvert'}}};
 // realistic areas (tools/realistic/make_realistic.py): models of every building, with roofs from the aerial photos
-let REAL={};try{const r=await fetch('data/realistic.json');if(r.ok)REAL=await r.json()}catch(e){}
+let REAL={};try{const r=await file('data/realistic.json');if(r.ok)REAL=await r.json()}catch(e){}
 const inReal=(x,z)=>{for(const k in REAL){const b=REAL[k].box;if(x>b[0]&&x<b[2]&&z>b[1]&&z<b[3])return true}return false};
 // more start towns, written by tools/swisstopo/add_start.py: lon/lat points, turned into game metres here
-try{const r=await fetch('data/starts.json');if(r.ok){const X=await r.json(),ll=a=>a?XZ(P(a[0],a[1])):null;
+try{const r=await file('data/starts.json');if(r.ok){const X=await r.json(),ll=a=>a?XZ(P(a[0],a[1])):null;
   for(const[k,c]of Object.entries(X)){CITIES[k]={name:c.name,water:ll(c.water),wh:c.wh||0,ph:c.ph||0,road:ll(c.road),rh:c.rh||0,walk:ll(c.walk),heli:ll(c.heli),runway:ll(c.runway),rwh:c.rwh||0,face:c.face,center:P(c.center[0],c.center[1]),t:c.t};
     const b=document.createElement('button');b.dataset.c=k;b.textContent=c.name;document.getElementById('cities').appendChild(b)}}}catch(e){console.warn('starts',e)}
 let CITY='montreux';try{const c=localStorage.getItem('leman-city');if(CITIES[c])CITY=c}catch(e){}
@@ -2351,7 +2357,7 @@ function frame(now){
     const region=startNear?startNear.name:outside?(S.z<-60000&&S.x>0&&S.x<90000?'the Jura':'open country'):S.z<-40000?'the Swiss plateau':S.x>27600&&S.z<-3000?'La Gruyère':S.x>27600?'Rhône':S.x<-14000?'Petit Lac':S.x>18000?'Haut Lac':'Grand Lac';
     const swiss=inSwiss(S.x,S.z);
     if(playing&&S.country!==undefined&&S.country!==swiss)msg(swiss?'Switzerland<small>Bienvenue en Suisse</small>':'France<small>Bienvenue en France</small>',2);S.country=playing?swiss:undefined;
-    $('loc').textContent=S.veh==='cart'?MINE.st.run.a+' to '+MINE.st.run.b+' · '+toAlt(MINE.st.y).toLocaleString('en-GB')+' m · '+((MINE.st.run.L-MINE.st.s)/1000).toFixed(1)+' km to go'+(MINE.st.under?' · in the tunnel':''):S.veh==='heli'?(HE.landed?'Landed':toAlt(HE.y).toLocaleString('en-GB')+' m · '+Math.round(HE.y-heliGround(S.x,S.z))+' m up')+' · '+(nd<4000?'over '+nt.name:region)+' · '+(swiss?'Switzerland':'France'):S.veh==='plane'?(PL.air?toAlt(PL.y).toLocaleString('en-GB')+' m · over '+(nd<4000?nt.name:region):'On the water · '+(nd<4000?'off '+nt.name:region))+' · '+(swiss?'Switzerland':'France'):S.veh==='walk'?'On foot · '+toAlt(WK.y).toLocaleString('en-GB')+' m · '+(nd<4000?'near '+nt.name:region)+' · '+(swiss?'Switzerland':'France'):S.veh==='car'?(onRoad&&ROAD.names[ROAD.N[roadK]]?ROAD.names[ROAD.N[roadK]]:nd<4000?'Near '+nt.name:onRoad?'Road':'Off-road')+' · '+(swiss?'Switzerland':'France'):(nd<4000?'Off '+nt.name:region)+' · '+(swiss?'Swiss waters':'French waters');}
+    $('loc').textContent=S.veh==='cart'?MINE.st.run.a+' to '+MINE.st.run.b+' · '+toAlt(MINE.st.y).toLocaleString('en-GB')+' m · '+((MINE.st.run.L-MINE.st.s)/1000).toFixed(1)+' km to go'+(MINE.st.under?' · in the tunnel':''):S.veh==='heli'?(HE.landed?'Landed':toAlt(HE.y).toLocaleString('en-GB')+' m · '+Math.round(HE.y-heliGround(S.x,S.z))+' m up')+' · '+(nd<4000?'over '+nt.name:region)+' · '+(swiss?'Switzerland':'France'):S.veh==='plane'?(PL.air?toAlt(PL.y).toLocaleString('en-GB')+' m · over '+(nd<4000?nt.name:region):PL.land?(runwayAt(S.x,S.z,4)?'On the runway · ':'On the ground · ')+(nd<4000?nt.name:region):'On the water · '+(nd<4000?'off '+nt.name:region))+' · '+(swiss?'Switzerland':'France'):S.veh==='walk'?'On foot · '+toAlt(WK.y).toLocaleString('en-GB')+' m · '+(nd<4000?'near '+nt.name:region)+' · '+(swiss?'Switzerland':'France'):S.veh==='car'?(onRoad&&ROAD.names[ROAD.N[roadK]]?ROAD.names[ROAD.N[roadK]]:nd<4000?'Near '+nt.name:onRoad?'Road':'Off-road')+' · '+(swiss?'Switzerland':'France'):(nd<4000?'Off '+nt.name:region)+' · '+(swiss?'Swiss waters':'French waters');}
   drawMap();
   if(ac){const f=40+Math.min(spd,250)*.9+Math.abs(thr)*14+(boosting?20:0);osc.frequency.setTargetAtTime(f,ac.currentTime,.06);filt.frequency.setTargetAtTime(380+Math.min(spd,250)*5,ac.currentTime,.1);gain.gain.setTargetAtTime(muted||!playing?0:VOL*(.025+.045*Math.abs(thr)+Math.min(spd,450)*.0004),ac.currentTime,.08)}
 }
@@ -3052,7 +3058,7 @@ for(const L of GVA.list){let [x,z]=P(...L.ll),yaw=L.yaw||0;
       x=b.cx;z=b.cz;yaw=Math.atan2(fx,fz);L.snapped=true}}
   GVA.marks[L.n]={x,z,r:L.r,yaw,def:L}}
 async function buildGeneva(){
-  let gltf;try{gltf=await (await modelLoader()).loadAsync('geneva.glb')}catch(e){console.warn('geneva.glb not loaded',e);return}
+  let gltf;try{gltf=await handModel('geneva.glb')}catch(e){console.warn('geneva.glb not loaded',e);return}
   const root=gltf.scene,grp=new THREE.Group();grp.name='Genève';
   root.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;const m=o.material;for(const k of['map','aoMap'])if(m[k])m[k].anisotropy=8}});
   const reg=(x,z,r)=>{const k=ROAD.key(Math.floor(x/30),Math.floor(z/30));if(!HOUSES.has(k))HOUSES.set(k,[]);HOUSES.get(k).push({x,z,r})};
@@ -3082,7 +3088,7 @@ const dorCovers=(x,z)=>{for(const k in DOR_FP){const f=DOR_FP[k];if(Math.abs(x-f
 // the rest of each campus in its own style: EPFL's metal-panelled blocks, UNIL's concrete bands
 GVA_RESTYLE.push({c:P(6.5665,46.5205),r:430,h:17,tex:'epfl'},{c:P(6.5800,46.5235),r:400,h:14,tex:'unil'});
 async function buildDorigny(){
-  let gltf;try{gltf=await (await modelLoader()).loadAsync('dorigny.glb')}catch(e){console.warn('dorigny.glb not loaded',e);return}
+  let gltf;try{gltf=await handModel('dorigny.glb')}catch(e){console.warn('dorigny.glb not loaded',e);return}
   const grp=new THREE.Group();grp.name='Dorigny';
   gltf.scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;const m=o.material;for(const k of['map','aoMap'])if(m[k])m[k].anisotropy=8}});
   for(const k in DOR_FP){const f=DOR_FP[k],src=gltf.scene.getObjectByName('dor_'+k);if(!src)continue;const o=src.clone();
@@ -3099,13 +3105,12 @@ async function buildDorigny(){
 const ORTHO_TEX={},ORTHO_N={};
 // KTX2 textures (tools/ktx2.py) stay compressed in video memory and bring their own smaller copies; JPEGs still work too
 var KTX,MODELS,ORTHO_LIST;
-// tries again after 1.5 s, 3 s, 6 s ... when the network fails: one bad moment must not cost the whole visit
-async function again(work,tries=Infinity){for(let n=1;;n++)try{return await work()}catch(e){if(n>=tries)throw e;await new Promise(r=>setTimeout(r,retryIn(n-1)/2))}}
 function ktx2(){return KTX||(KTX=import('three/addons/loaders/KTX2Loader.js').then(async m=>{const l=new m.KTX2Loader().setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/basis/').detectSupport(R);
   try{await l.init()}catch(e){l.dispose();throw e}return l}).catch(e=>{KTX=null;throw e}))}   // a loader whose decoder did not arrive never works again: the next call makes a new one
-function modelLoader(){return MODELS||(MODELS=again(()=>Promise.all([import('three/addons/loaders/GLTFLoader.js'),ktx2()]),4).then(([m,k])=>new m.GLTFLoader().setKTX2Loader(k)).catch(e=>{MODELS=null;throw e}))}
+function modelLoader(){return MODELS||(MODELS=Promise.all([import('three/addons/loaders/GLTFLoader.js'),ktx2()]).then(([m,k])=>new m.GLTFLoader().setKTX2Loader(k)).catch(e=>{MODELS=null;throw e}))}
 // a compressed texture is made smaller by leaving out its biggest copies
 function dropTo(t,max){while(t.mipmaps.length>1&&Math.max(t.mipmaps[0].width,t.mipmaps[0].height)>max)t.mipmaps.shift();const{width,height}=t.mipmaps[0];t.image={width,height};return t}
+const handModel=url=>again(async()=>(await modelLoader()).loadAsync(url),4);   // Montreux, Blonay, Genève, Dorigny
 const orthoList=()=>ORTHO_LIST||(ORTHO_LIST=again(async()=>{const r=await fetch('data/ortho.json');if(r.status===404)return{};if(!r.ok)throw new Error(r.status);return r.json()}));   // 404: a game without photos
 // an area's photos can also come in one file (ortho.json: "pack" and "index", as on the web page): cut each photo out of it
 const ORTHO_PACK={};
@@ -3120,7 +3125,6 @@ function orthoLoad(url,size){if(url.endsWith('.ktx2'))return Promise.all([ktx2()
   im.onerror=()=>{done();res(null)};im.src=src0})}
 const orthoTex=(url,size=512)=>{const k=url+'@'+size;ORTHO_N[k]=(ORTHO_N[k]||0)+1;if(ORTHO_TEX[k])return ORTHO_TEX[k];
   const p=ORTHO_TEX[k]=orthoLoad(url,size).then(t=>{if(!t&&ORTHO_TEX[k]===p)delete ORTHO_TEX[k];return t});return p};   // a failed photo is forgotten, so that it can be asked for again
-const retryIn=n=>Math.min(60,3*2**n)*1000;   // after n failures in a row: 3 s, 6 s, 12 s ... at most a minute
 const orthoFree=(url,size=512)=>{const k=url+'@'+size;if(!ORTHO_N[k]||--ORTHO_N[k]>0)return;const p=ORTHO_TEX[k];delete ORTHO_TEX[k];delete ORTHO_N[k];if(p)p.then(t=>t&&t.dispose())};
 // what is near: the camera, or the vehicle in a race or a ride (they are the same most of the time)
 const nearXZ=()=>[cam.position.x,cam.position.z];
@@ -3175,7 +3179,7 @@ async function buildForests(){
   const NEARK=[[SNOW.kit.spruceGeo(11),mSpruce],[SNOW.kit.spruceGeo(23),mSpruce],[leafGeo(5),mLeaf]],FARK=[[SNOW.kit.impostorGeo(0),mImp],[SNOW.kit.impostorGeo(1),mImp],[grow(leafImp(0),.5),mLeaf]];
   const near=NEARK.map(([g,m],i)=>{const o=new THREE.InstancedMesh(g,m,i===2?700:900);o.castShadow=o.receiveShadow=true;o.frustumCulled=false;o.count=0;o.name='Trees near';o.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(o.instanceMatrix.count*3).fill(1),3);scene.add(o);return o});
   const CELL=512,cells=new Map(),m4=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),S3=new THREE.Vector3(),Y=new THREE.Vector3(0,1,0),C=new THREE.Color(),RN=95;
-  for(const a of areas){try{const r=await fetch(a.trees.file);if(!r.ok)continue;const d=new Uint16Array(await r.arrayBuffer());
+  for(const a of areas){try{const r=await file(a.trees.file);if(!r.ok)continue;const d=new Uint16Array(await r.arrayBuffer());
       for(let i=0;i<d.length;i+=4){const x=a.trees.box[0]+d[i]/5,z=a.trees.box[1]+d[i+1]/5,k=Math.floor(x/CELL)+','+Math.floor(z/CELL);let L=cells.get(k);if(!L)cells.set(k,L={cx:(Math.floor(x/CELL)+.5)*CELL,cz:(Math.floor(z/CELL)+.5)*CELL,t:[],mesh:null,on:false,cut:false});
         const h=d[i+2]/10,kind=d[i+3]?2:(x*7.7+z*3.3&1);L.t.push([x,NaN,z,h,kind])}}catch(e){console.warn('trees',e)}}
   const mat=(t,s=1)=>{const[x,y,z,h,k]=t,f=((x*13.7+z*7.1)%1+1)%1;Q.setFromAxisAngle(Y,(x*7.3+z*3.1)%6.28);const w=k===2?h*(.68+f*.28):h*(.17+f*.07)*(h<9?1.35:1);return m4.compose(V.set(x,y,z),Q,S3.set(w*s,h*s,w*s))};
@@ -3319,7 +3323,7 @@ async function buildLife(C0,R0,outlines){
       v.set(px,walkGround(px,pz)+Math.abs(Math.sin(acc*7+i))*.04,pz);m.compose(v,q,one);people.setMatrixAt(i,m)}
     people.instanceMatrix.needsUpdate=true})}
 async function buildMontreux(){
-  let gltf;try{gltf=await (await modelLoader()).loadAsync('montreux.glb')}
+  let gltf;try{gltf=await handModel('montreux.glb')}
   catch(e){console.warn('montreux.glb not loaded',e);return}
   const root=gltf.scene,grp=new THREE.Group();grp.name='Montreux';MTX.root=root;
   root.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;const m=o.material;for(const k of ['map','aoMap'])if(m[k])m[k].anisotropy=8;if(m.aoMap)m.aoMapIntensity=1}});
@@ -3461,7 +3465,7 @@ function buildA9(){
 // ---------- Blonay: the castle on its rock and the village round it (Blender models in blonay.glb) ----------
 const BLO={castle:P(6.8900,46.46944),centre:P(6.8935,46.4660),ready:false};
 async function buildBlonay(){
-  let gltf;try{gltf=await (await modelLoader()).loadAsync('blonay.glb')}catch(e){console.warn('blonay.glb not loaded',e);return}
+  let gltf;try{gltf=await handModel('blonay.glb')}catch(e){console.warn('blonay.glb not loaded',e);return}
   const root=gltf.scene,grp=new THREE.Group();grp.name='Blonay';
   root.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;const m=o.material;for(const k of ['map','aoMap'])if(m[k])m[k].anisotropy=8}});
   const [cx,cz]=BLO.castle,cast=root.getObjectByName('castle').clone();cast.name='BlonayCastle';const yaw=downhill(cx,cz);
@@ -3624,7 +3628,7 @@ const MINE=(()=>{
   function tick(dt){const on=S.veh==='cart'&&!!st.run&&S.mode!=='view';cart.visible=on;if(!on)st.dark+=(0-st.dark)*Math.min(1,dt*5);const L=on?Math.max(DN.st.night,st.dark):0;pl.intensity=L*16*(1+Math.sin(T*17)*.06+Math.sin(T*31)*.05);if(on)pl.position.set(cart.position.x+S.vx*.02,cart.position.y+2.1,cart.position.z+S.vz*.02);DN.dim(st.dark);
     let any=false;for(let i=0;i<NS;i++){const q=sp[i];if(q.t>0){q.t-=dt;any=true;q.v[1]-=9*dt;for(let j=0;j<3;j++)q.p[j]+=q.v[j]*dt}sa.setXYZW(i,q.p[0],q.t>0?q.p[1]:-999,q.p[2],Math.max(0,q.t*3))}so.visible=any;if(any)sa.needsUpdate=true}
   return{runs,over,load,lay,begin,step,view,tick,st,onTrack,sample,again:()=>begin(runs.indexOf(st.run))}})();
-try{const r=await fetch('data/tracks.json');if(r.ok)MINE.load(await r.json())}catch(e){console.warn('mine cart',e)}
+try{const r=await file('data/tracks.json');if(r.ok)MINE.load(await r.json())}catch(e){console.warn('mine cart',e)}
 function buildFeatures(){
   if(!FEAT)return;
   const tex=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t};
