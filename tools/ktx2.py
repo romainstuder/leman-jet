@@ -147,6 +147,13 @@ def many(work, items):
 
 
 # ---------- aerial photos
+def fetched(area):
+    """Whether an area's photos are all there: fetch_ortho.py lists them in data/ortho.json once the last is written."""
+    man = ROOT / "data" / "ortho.json"
+    listed = man.exists() and area in json.loads(man.read_text())
+    return listed and (ROOT / "data" / f"ortho_{area}").is_dir()
+
+
 def read_tile(folder, i, j):
     """The photo <i>_<j> of an area, KTX2 or JPEG; None if there is none."""
     f = Path(folder, f"{i}_{j}.ktx2")

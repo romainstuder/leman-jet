@@ -4,6 +4,7 @@ uv run playwright install chromium      once, for the browser
 """
 
 import functools
+import math
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -17,6 +18,20 @@ STATE = "[__leman.S.mode, __leman.S.veh]"
 
 
 class Quiet(SimpleHTTPRequestHandler):
+    cut = set()  # files that break off halfway, the first time they are asked for
+
+    def do_GET(self):
+        name = self.path.lstrip("/")
+        if name not in self.cut:
+            return super().do_GET()
+        self.cut.remove(name)
+        data = (ROOT / name).read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data[: len(data) // 2])
+        self.close_connection = True
+
     def log_message(self, format, *args):
         pass
 
@@ -382,6 +397,8 @@ BRIDGE = """() => {const F = __fire, {ROAD, heightAt, shore} = __leman;
     const x = ROAD.X[k], z = ROAD.Z[k], deck = F.deckAt(x, z), ground = heightAt(x, z);
     if (deck > ground + 15) return {k, x, z, deck, ground}}}"""
 
+FAR = "d > 20 && Math.hypot(ROAD.X[k] - a.x, ROAD.Z[k] - a.z) > 200"
+
 
 def test_fire_stays_on_a_bridge(page):
     b = page.evaluate(BRIDGE)
@@ -392,17 +409,23 @@ def test_fire_stays_on_a_bridge(page):
     )
     assert over == "bridge"
     assert under in ("land", "water", "house")  # flying below the deck
-    # and the breath itself stops at the deck: hover over the bridge and breathe along it
+    # and the breath itself stops at the deck: hover over a bridge that does not burn yet and breathe along it
+    b = page.evaluate(BRIDGE.replace("() =>", "a =>").replace("d > 20", FAR), b)
     click(page, "drakeBtn")
     page.evaluate(
         """b => {const {S, ROAD} = __leman, H = __heli.HE, n = ROAD.NX[b.k];
              S.h = Math.atan2(ROAD.X[n] - b.x, ROAD.Z[n] - b.z); S.x = b.x; S.z = b.z;
-             H.y = b.deck + 25; H.landed = false; H.v = H.vy = 0; __fire.last = null}""",
+             H.y = b.deck + 25; H.landed = false; H.v = H.vy = 0}""",
         b,
     )
     page.keyboard.down("b")
-    try:
-        page.wait_for_function("__fire.last === 'bridge'", timeout=10000)
+    try:  # the fire itself, not __fire.last: with two flames in one frame that is already "lit"
+        page.wait_for_function(
+            """b => __fire.fires.some(f => Math.hypot(f.x - b.x, f.z - b.z) < 100 &&
+                 Math.abs(f.y - __fire.deckAt(f.x, f.z)) < 1)""",
+            arg=b,
+            timeout=30000,
+        )
     finally:
         page.keyboard.up("b")
 
@@ -478,3 +501,120 @@ def test_big_ktx2_texture_is_halved_in_every_copy(page):
              return [t, c].map(t => [t.image.width, t.mipmaps[0].width, t.mipmaps.length])}"""
     )
     assert sizes == [[16, 16, 5], [16, 16, 5]]
+
+
+@pytest.fixture
+def fails_once(page):
+    """Opens the game again in a page where the first request for each of these files is refused."""
+    pages = []
+
+    def start(*names):
+        p = page.context.browser.new_page(viewport={"width": 320, "height": 200})
+        pages.append(p)
+        asked = []
+
+        def answer(route):
+            url = route.request.url
+            asked.append(url)
+            route.fulfill(status=503, body="") if asked.count(url) == 1 else route.continue_()
+
+        for name in names:
+            p.route(f"**/{name}", answer)
+        p.goto(page.url, wait_until="commit")
+        p.wait_for_function("window.__ready === true", timeout=90000)
+        return p, asked
+
+    yield start
+    for p in pages:
+        p.close()
+
+
+def test_photos_come_although_their_list_failed_once(fails_once):
+    p, asked = fails_once("data/ortho.json")
+    photos = []
+    p.on("request", lambda r: photos.append(r.url) if "/data/ortho_" in r.url else None)
+    click(p, "drakeBtn")
+    p.evaluate(  # over Morges
+        """() => {const {S, heightAt} = __leman; S.x = -3983; S.z = -12121;
+             __heli.HE.y = heightAt(S.x, S.z) + 120; __heli.HE.landed = false}"""
+    )
+    p.wait_for_function(
+        "performance.getEntriesByType('resource').some(r => /ortho_morges.*ktx2/.test(r.name))",
+        timeout=30000,
+    )
+    assert len(asked) == 2
+    assert not [u for u in photos if u.endswith(".jpg")]
+
+
+def test_textures_come_although_the_decoder_failed_once(fails_once):
+    p, asked = fails_once("basis_transcoder.wasm")
+    loaded = p.evaluate(
+        """async () => {for (let i = 0; i < 40; i++) {
+             if (await __ktx2.orthoTex('tests/data/tile.ktx2', 32)) return true;
+             await new Promise(r => setTimeout(r, 500))} return false}"""
+    )
+    assert loaded
+    assert len(asked) == 2
+    p.evaluate("() => {document.getElementById('viewBtn').click(); __setView(0)}")
+    p.wait_for_function("window.__ST?.chillon?.state === 'on'", timeout=30000)
+
+
+def test_the_world_is_whole_although_every_file_failed_once(fails_once):
+    files = ["geo.json", "features.json", "hmap.json", "hmap_sion.bin", "montreux.glb"]
+    files += [f"data/{n}.json" for n in ("realistic", "starts", "tracks")]
+    p, asked = fails_once(*files)
+    p.wait_for_function("Object.keys(window.__ST || {}).length > 10", timeout=30000)
+    for _ in range(50):  # the last ones may still be in their pause
+        if len(asked) >= 2 * len(files):
+            break
+        p.wait_for_timeout(200)
+    for f in files:
+        assert len([u for u in asked if u.endswith("/" + f)]) == 2, f
+    assert p.evaluate("__leman.ROAD.m") > 1e6  # features.json
+    assert p.evaluate("document.querySelectorAll('#cities [data-c]').length") > 3  # starts.json
+    assert p.evaluate("__mine().runs.length") == 3  # tracks.json
+
+
+def test_a_landed_plane_is_not_on_the_water(page):
+    click(page, "srBtn")
+    text = "document.getElementById('loc').textContent"
+    put = """off => {const {S, FEAT, P, heightAt} = __leman, PL = __plane.PL, [sx, sz] = P(7.327, 46.219);
+        let best = 1e18, q; for (const {p} of FEAT.runways) for (let i = 0; i + 3 < p.length; i += 2) {
+          const x = (p[i] + p[i + 2]) / 2, z = (p[i + 1] + p[i + 3]) / 2, d = (x - sx) ** 2 + (z - sz) ** 2;
+          if (d < best) {best = d; q = [x, z, Math.atan2(p[i + 2] - p[i], p[i + 3] - p[i + 1])]}}
+        S.h = q[2]; S.x = q[0] + Math.cos(S.h) * off; S.z = q[1] - Math.sin(S.h) * off;
+        PL.y = heightAt(S.x, S.z); PL.v = PL.pitch = PL.roll = 0; PL.air = false; PL.land = true}"""
+    page.evaluate(put, 0)
+    page.wait_for_function(f"{text}.startsWith('On the runway · Sion')", timeout=5000)
+    page.evaluate(put, 120)
+    page.wait_for_function(f"{text}.startsWith('On the ground · Sion')", timeout=5000)
+
+
+def test_files_that_break_off_are_fetched_again(fails_once):
+    Quiet.cut |= {"features.json", "hmap_sion.bin"}
+    p, _ = fails_once()
+    assert not Quiet.cut
+    assert p.evaluate("__leman.ROAD.m") > 1e6
+
+
+def test_reset_brings_the_jet_ski_back_to_its_town(page):
+    where = "[__leman.S.x, __leman.S.z]"
+    page.evaluate("document.querySelector('#cities [data-c=geneve]').click()")
+    try:
+        click(page, "free")
+        x, z = page.evaluate(where)
+        page.evaluate("() => {__leman.S.x += 3000}")
+        page.keyboard.press("r")
+        a, b = page.evaluate(where)
+        assert math.hypot(a - x, b - z) < 100
+    finally:
+        page.evaluate("document.querySelector('#cities [data-c=montreux]').click()")
+
+
+def test_menu_calls_off_the_countdown(page):
+    click(page, "raceBtn")
+    page.wait_for_function("document.getElementById('msg').textContent === '2'", timeout=5000)
+    click(page, "menuBtn")
+    assert page.evaluate("__leman.S.lock") == 0
+    page.wait_for_timeout(300)
+    assert page.inner_text("#msg") == "2"  # it counts no further

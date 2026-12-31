@@ -44,6 +44,8 @@ map() {
   area vouvry    2553725,1127888,2561725,1135888
   area tanay     2551434,1130663,2555934,1135163 --fine
   area sion      2589371,1116172,2595871,1122672
+  # terrain only: it closes the gap between Cully and Chardonne
+  [ -s data/dem_chexbres.json ] || { echo "== chexbres"; $PY $S/fetch_swisstopo.py chexbres --bbox 2546614.5,1145338.75,2552114.5,1150838.75 --skip-tlm; }
   # the valley comes last: it leaves out what the squares above already hold
   [ -s maps/extracted/swisstopo_chablais.geojson ] || $PY $S/fetch_valley.py chablais --to 7.085,46.122
   $PY $S/fetch_tracks.py
@@ -60,11 +62,13 @@ towns() {
   town chardonne "Chardonne" "Chardonne"    6.82749,46.47672 3200 0.5
   town morges    "Morges"    "Morges"       6.49858,46.50926 4000 0.5
   town sion      "Sion"      "Sion"         7.34300,46.22620 5000 0.6
-  local ring=; [ -d data/ortho_tanay ] || ring=1
   town tanay     "Vouvry"    "Lac de Tanay" 6.83700,46.34600 3000 0.5
-  [ -z "$ring" ] || $PY $S/fetch_ortho.py tanay --bbox 6.7907,46.3126,6.8841,46.3769 --tile 512 --res 1 --ring
+  # the coarser photos round it; ortho.json has "fine" for Tanay once they are there
+  $PY -c 'import json, sys; sys.exit("fine" not in json.load(open("data/ortho.json"))["tanay"])' ||
+    $PY $S/fetch_ortho.py tanay --bbox 6.7907,46.3126,6.8841,46.3769 --tile 512 --res 1 --ring
   $PY tools/realistic/trees.py tanay --grow 600
-  [ -d data/ortho_dorigny ] || $PY $S/fetch_ortho.py dorigny --bbox 6.555,46.513,6.592,46.530
+  $PY -c 'import sys; sys.path.append("tools"); import ktx2; sys.exit(not ktx2.fetched("dorigny"))' ||
+    $PY $S/fetch_ortho.py dorigny --bbox 6.555,46.513,6.592,46.530
 }
 
 castles() {   # settings: tools/castle/sites/<castle>/site.json

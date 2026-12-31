@@ -290,7 +290,7 @@ def main():
     )
 
     # 2. aerial photos
-    if a.force or not os.path.exists(f"data/ortho_{key}"):
+    if a.force or not ktx2.fetched(key):
         res = a.res or (
             0.5 if a.size <= 3000 else 0.75
         )  # big squares: a coarser photo keeps the download reasonable
