@@ -1,0 +1,5 @@
+# GitHub Pages: what stays in the repository but is not put on the public site
+exclude:
+  - layers.html
+  - data/layers
+  - tools/layers
