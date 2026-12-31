@@ -3099,11 +3099,14 @@ async function buildDorigny(){
 const ORTHO_TEX={},ORTHO_N={};
 // KTX2 textures (tools/ktx2.py) stay compressed in video memory and bring their own smaller copies; JPEGs still work too
 var KTX,MODELS,ORTHO_LIST;
-function ktx2(){return KTX||(KTX=import('three/addons/loaders/KTX2Loader.js').then(m=>new m.KTX2Loader().setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/basis/').detectSupport(R)).catch(e=>{KTX=null;throw e}))}
-function modelLoader(){return MODELS||(MODELS=Promise.all([import('three/addons/loaders/GLTFLoader.js'),ktx2()]).then(([m,k])=>new m.GLTFLoader().setKTX2Loader(k)).catch(e=>{MODELS=null;throw e}))}
+// tries again after 1.5 s, 3 s, 6 s ... when the network fails: one bad moment must not cost the whole visit
+async function again(work,tries=Infinity){for(let n=1;;n++)try{return await work()}catch(e){if(n>=tries)throw e;await new Promise(r=>setTimeout(r,retryIn(n-1)/2))}}
+function ktx2(){return KTX||(KTX=import('three/addons/loaders/KTX2Loader.js').then(async m=>{const l=new m.KTX2Loader().setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/basis/').detectSupport(R);
+  try{await l.init()}catch(e){l.dispose();throw e}return l}).catch(e=>{KTX=null;throw e}))}   // a loader whose decoder did not arrive never works again: the next call makes a new one
+function modelLoader(){return MODELS||(MODELS=again(()=>Promise.all([import('three/addons/loaders/GLTFLoader.js'),ktx2()]),4).then(([m,k])=>new m.GLTFLoader().setKTX2Loader(k)).catch(e=>{MODELS=null;throw e}))}
 // a compressed texture is made smaller by leaving out its biggest copies
 function dropTo(t,max){while(t.mipmaps.length>1&&Math.max(t.mipmaps[0].width,t.mipmaps[0].height)>max)t.mipmaps.shift();const{width,height}=t.mipmaps[0];t.image={width,height};return t}
-const orthoList=()=>ORTHO_LIST||(ORTHO_LIST=fetch('data/ortho.json').then(r=>r.ok?r.json():{}).catch(()=>({})));
+const orthoList=()=>ORTHO_LIST||(ORTHO_LIST=again(async()=>{const r=await fetch('data/ortho.json');if(r.status===404)return{};if(!r.ok)throw new Error(r.status);return r.json()}));   // 404: a game without photos
 // an area's photos can also come in one file (ortho.json: "pack" and "index", as on the web page): cut each photo out of it
 const ORTHO_PACK={};
 async function orthoSrc(url){const k=url.lastIndexOf('/'),p=ORTHO_PACK[url.slice(0,k)],e=p&&p.index[url.slice(k+1)];if(!e)return url;
@@ -3244,7 +3247,7 @@ function photoMat(m){const n=m.name||'';if(!/^(castle|chillon)_/.test(n))return 
   nm.userData.from=m.uuid;return PM[m.uuid]=nm}
 // the generated models (towns, castles, villages): loaded when you come within 5 km, freed beyond 8 km
 async function buildRealistic(){
-  const gl=await modelLoader(),man=await orthoList();
+  const gl=await again(modelLoader),man=await orthoList();
   for(const a of Object.values(REAL))if(a.credits)$('credPhotos').textContent+=a.credits+' ';   // photo authors (tools/chillon/apply_marks.py)
   const ST={};let busy=false;window.__ST=ST;
   const handBuilt=rp=>rp==='chillon'?castle:scene.getObjectByName({blonay:'BlonayCastle',gruyeres:'GruyeresTown'}[rp]||rp);

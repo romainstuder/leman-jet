@@ -382,6 +382,8 @@ BRIDGE = """() => {const F = __fire, {ROAD, heightAt, shore} = __leman;
     const x = ROAD.X[k], z = ROAD.Z[k], deck = F.deckAt(x, z), ground = heightAt(x, z);
     if (deck > ground + 15) return {k, x, z, deck, ground}}}"""
 
+FAR = "d > 20 && Math.hypot(ROAD.X[k] - a.x, ROAD.Z[k] - a.z) > 200"
+
 
 def test_fire_stays_on_a_bridge(page):
     b = page.evaluate(BRIDGE)
@@ -392,17 +394,23 @@ def test_fire_stays_on_a_bridge(page):
     )
     assert over == "bridge"
     assert under in ("land", "water", "house")  # flying below the deck
-    # and the breath itself stops at the deck: hover over the bridge and breathe along it
+    # and the breath itself stops at the deck: hover over a bridge that does not burn yet and breathe along it
+    b = page.evaluate(BRIDGE.replace("() =>", "a =>").replace("d > 20", FAR), b)
     click(page, "drakeBtn")
     page.evaluate(
         """b => {const {S, ROAD} = __leman, H = __heli.HE, n = ROAD.NX[b.k];
              S.h = Math.atan2(ROAD.X[n] - b.x, ROAD.Z[n] - b.z); S.x = b.x; S.z = b.z;
-             H.y = b.deck + 25; H.landed = false; H.v = H.vy = 0; __fire.last = null}""",
+             H.y = b.deck + 25; H.landed = false; H.v = H.vy = 0}""",
         b,
     )
     page.keyboard.down("b")
-    try:
-        page.wait_for_function("__fire.last === 'bridge'", timeout=10000)
+    try:  # the fire itself, not __fire.last: with two flames in one frame that is already "lit"
+        page.wait_for_function(
+            """b => __fire.fires.some(f => Math.hypot(f.x - b.x, f.z - b.z) < 100 &&
+                 Math.abs(f.y - __fire.deckAt(f.x, f.z)) < 1)""",
+            arg=b,
+            timeout=30000,
+        )
     finally:
         page.keyboard.up("b")
 
@@ -478,3 +486,57 @@ def test_big_ktx2_texture_is_halved_in_every_copy(page):
              return [t, c].map(t => [t.image.width, t.mipmaps[0].width, t.mipmaps.length])}"""
     )
     assert sizes == [[16, 16, 5], [16, 16, 5]]
+
+
+@pytest.fixture
+def fails_once(page):
+    """Opens the game again in a page where the first request for a file is refused."""
+    pages = []
+
+    def start(name):
+        p = page.context.browser.new_page(viewport={"width": 320, "height": 200})
+        pages.append(p)
+        asked = []
+
+        def answer(route):
+            asked.append(route.request.url)
+            route.fulfill(status=503, body="") if len(asked) == 1 else route.continue_()
+
+        p.route(f"**/{name}", answer)
+        p.goto(page.url, wait_until="commit")
+        p.wait_for_function("window.__ready === true", timeout=90000)
+        return p, asked
+
+    yield start
+    for p in pages:
+        p.close()
+
+
+def test_photos_come_although_their_list_failed_once(fails_once):
+    p, asked = fails_once("data/ortho.json")
+    photos = []
+    p.on("request", lambda r: photos.append(r.url) if "/data/ortho_" in r.url else None)
+    click(p, "drakeBtn")
+    p.evaluate(  # over Morges
+        """() => {const {S, heightAt} = __leman; S.x = -3983; S.z = -12121;
+             __heli.HE.y = heightAt(S.x, S.z) + 120; __heli.HE.landed = false}"""
+    )
+    p.wait_for_function(
+        "performance.getEntriesByType('resource').some(r => /ortho_morges.*ktx2/.test(r.name))",
+        timeout=30000,
+    )
+    assert len(asked) == 2
+    assert not [u for u in photos if u.endswith(".jpg")]
+
+
+def test_textures_come_although_the_decoder_failed_once(fails_once):
+    p, asked = fails_once("basis_transcoder.wasm")
+    loaded = p.evaluate(
+        """async () => {for (let i = 0; i < 40; i++) {
+             if (await __ktx2.orthoTex('tests/data/tile.ktx2', 32)) return true;
+             await new Promise(r => setTimeout(r, 500))} return false}"""
+    )
+    assert loaded
+    assert len(asked) == 2
+    p.evaluate("() => {document.getElementById('viewBtn').click(); __setView(0)}")
+    p.wait_for_function("window.__ST?.chillon?.state === 'on'", timeout=30000)
