@@ -48,11 +48,12 @@ It flies exactly like the dragonfly: it hovers, lands on ground or water and rea
 ## Textures
 
 New textures are KTX2: about the size of a JPEG, but they stay compressed in video memory and take an eighth of it there.
-The tools write them through `tools/ktx2.py`, which fetches Khronos' `ktx` program once into `build/ktx`. To convert a
-model or an area's photos that still hold JPEGs (the game reads both):
+The tools write them through `tools/ktx2.py`, which fetches Khronos' `ktx` program once into `build/ktx`. All the models
+hold KTX2; the aerial photos fetched before are still JPEGs, which the game reads too. To convert an area's photos (or a
+model, by its file name):
 
 ```
-uv run python tools/ktx2.py data/real_sion.glb data/ortho_sion
+uv run python tools/ktx2.py data/ortho_sion
 ```
 
 ## Tests
