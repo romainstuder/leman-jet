@@ -618,3 +618,69 @@ def test_menu_calls_off_the_countdown(page):
     assert page.evaluate("__leman.S.lock") == 0
     page.wait_for_timeout(300)
     assert page.inner_text("#msg") == "2"  # it counts no further
+
+
+def fly_enola(page, height):
+    click(page, "menuBtn")
+    page.keyboard.press("o")
+    click(page, "enolaBtn")
+    page.evaluate("h => {Object.assign(__plane.PL, {air: true, y: h, v: 300})}", height)
+
+
+def test_enola_gay_is_in_the_hidden_panel_and_flies_as_the_seaplane(page):
+    speeds = []
+    for button in ("planeBtn", "enolaBtn"):
+        click(page, "menuBtn")
+        click(page, button)
+        speeds.append(
+            page.evaluate(
+                """() => {const {PL, S, step} = __plane; S.boost = 1;
+                  Object.assign(PL, {air: true, y: 3000, v: 200, pitch: 0, roll: 0});
+                  for (let i = 0; i < 300; i++) step(1 / 60, 0, 0, true);
+                  return [PL.kind, Math.round(PL.v), Math.round(PL.y)]}"""
+            )
+        )
+    assert [s[0] for s in speeds] == ["sea", "enola"]
+    assert speeds[0][1:] == speeds[1][1:]
+    click(page, "menuBtn")
+    page.keyboard.press("o")
+    assert page.is_visible("#enolaBtn")
+    page.keyboard.press("Escape")
+    assert not page.is_visible("#enolaBtn")
+
+
+def test_only_the_enola_gay_in_the_air_drops_a_bomb(page):
+    click(page, "menuBtn")
+    click(page, "planeBtn")
+    page.evaluate("() => {Object.assign(__plane.PL, {air: true, y: 2000, v: 300})}")
+    page.keyboard.press("b")
+    assert page.evaluate("__nuke.bomb") is None
+    click(page, "menuBtn")
+    click(page, "enolaBtn")  # still on the water
+    page.keyboard.press("b")
+    assert page.evaluate("__nuke.bomb") is None
+    fly_enola(page, 2000)
+    page.wait_for_function("document.body.classList.contains('nuke')")
+    page.keyboard.press("b")
+    assert page.evaluate("__nuke.bomb.air") is True
+
+
+def test_bomb_flashes_and_its_cloud_keeps_growing(page):
+    flashes = page.evaluate("__nuke.flashes")
+    page.evaluate("() => {__nuke.bomb = null; __nuke.ready = 0}")
+    fly_enola(page, 1500)
+    page.keyboard.press("b")
+    page.wait_for_function("n => __nuke.flashes > n", arg=flashes, timeout=30000)
+    assert page.evaluate("+getComputedStyle(document.getElementById('flash')).opacity") > 0.5
+    height, sizes = page.evaluate(
+        """() => {const N = __nuke, c = N.clouds.at(-1), t0 = c.t0, r = [];
+          for (const t of [5, 30, 120, 300]) {c.t0 = t0 - t; const s = N.shape(c); r.push([s.top, s.R])}
+          c.t0 = t0; return [c.y - c.g, r]}"""
+    )
+    assert 540 < height <= 580
+    assert sizes == sorted(sizes)
+    assert [s[1] for s in sizes] == sorted(s[1] for s in sizes)
+    page.wait_for_function("__nuke.puffs > 100", timeout=20000)
+    # ten minutes on, nothing is left of it
+    page.evaluate("() => {for (const c of __nuke.clouds) c.t0 -= 700}")
+    page.wait_for_function("__nuke.clouds.length === 0", timeout=20000)

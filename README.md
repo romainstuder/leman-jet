@@ -45,6 +45,10 @@ Runs on WebGPU where the browser supports it, with an automatic WebGL 2 fallback
 
 It flies exactly like the dragonfly: it hovers, lands on ground or water and reaches 1500 km/h. Hold B (or the FIRE button) to breathe fire on what lies ahead. The higher it flies, the steeper it aims; from more than about 400 m up the flames die out before the ground. Houses burn and turn black, fields and roads are scorched, and the lake only steams. Fires and smoke last until the page is reloaded, up to 360 seats of fire at once (160 in light mode); past that the oldest go out.
 
+## The Enola Gay
+
+Press O to open the hidden panel, which holds the mine cart and the Enola Gay, a B-29 that flies exactly like the seaplane. In the air, B (or the BOMB button) drops the bomb. From more than about 1100 m up it bursts 580 m above the ground, from lower down where it lands. After the white flash the pressure wave travels at the speed of sound, so the bang comes late, and houses and fields below catch fire as it passes. The mushroom cloud grows for several minutes and is gone after ten. The next bomb is ready 12 seconds after a burst, and up to three clouds (two in light mode) stand at once.
+
 ## Textures
 
 New textures are KTX2: about the size of a JPEG, but they stay compressed in video memory and take an eighth of it there.
@@ -66,8 +70,8 @@ uv run pytest
 
 ## Controls
 
-- Touch: drag on the left to steer or walk, drag on the right to look, BOOST button, and FIRE on the dragon.
-- Keyboard: W A S D or the arrows, Shift to boost, C to switch vehicle, B to breathe fire on the dragon, R to reset, Esc for the menu.
+- Touch: drag on the left to steer or walk, drag on the right to look, BOOST button, FIRE on the dragon, and BOMB on the Enola Gay.
+- Keyboard: W A S D or the arrows, Shift to boost, C to switch vehicle, B to breathe fire on the dragon or drop the bomb of the Enola Gay, O for the hidden panel, R to reset, Esc for the menu.
 
 ## Credits
 
