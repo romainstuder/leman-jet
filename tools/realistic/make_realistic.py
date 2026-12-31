@@ -49,6 +49,9 @@ from shapely.geometry import Polygon
 HERE = os.path.dirname(os.path.abspath(__file__))
 SWT = os.path.join(os.path.dirname(HERE), "swisstopo")
 sys.path.insert(0, SWT)
+sys.path.append(os.path.dirname(HERE))
+import ktx2
+
 LON0, LAT0, KX, KZ, LAKE = 6.55, 46.40, 76600, 111200, 372.0
 STAC: str = (
     "https://data.geo.admin.ch/api/stac/v1/collections/ch.swisstopo.swisssurface3d-raster/items"
@@ -363,8 +366,8 @@ def main():
 
     def photo(i, j):
         if (i, j) not in tiles:
-            im = cv2.imread(os.path.join(odir, f"{i}_{j}.jpg"))
-            tiles[(i, j)] = None if im is None else cv2.cvtColor(im, cv2.COLOR_BGR2RGB)
+            im = ktx2.read_tile(odir, i, j)
+            tiles[(i, j)] = None if im is None else np.asarray(im)
         return tiles[(i, j)]
 
     def roof_colour(g):
@@ -453,6 +456,8 @@ def main():
         os.path.abspath(f"data/real_{key}.json"),
         os.path.abspath(f"data/real_{key}.glb"),
     )
+
+    ktx2.model(f"data/real_{key}.glb")
 
     # 5. the game's list of realistic areas
     fn = "data/realistic.json"

@@ -21,6 +21,9 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import ktx2
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SLUG = sys.argv[1]
@@ -168,12 +171,13 @@ def ensure_base():
         sys.exit(
             f"{os.path.relpath(BASE, ROOT)} is missing and {os.path.basename(GLB)} already has photos on it: rebuild it with  uv run python tools/castle/castle.py {SLUG} --from build"
         )
-    shutil.copy(GLB, BASE)
+    ktx2.plain(GLB, BASE)  # the base keeps JPEGs: Blender and this tool read them
 
 
 ensure_base()
 if not marks:  # nothing marked: the model as built
     shutil.copy(BASE, GLB)
+    ktx2.model(GLB)
     print("no photo marks: model without photos")
     sys.exit(0)
 
@@ -391,6 +395,7 @@ for wid in sorted({m["wall"] for m in marks}):
     print(f"wall {wid}: {w['len']:.1f} m × {w['top'] - w['bot']:.1f} m, {im.width}×{im.height} px")
 if not tex:  # nothing marked: the model as built
     shutil.copy(BASE, GLB)
+    ktx2.model(GLB)
     print("no photo marks: model without photos")
     sys.exit(0)
 
@@ -495,7 +500,7 @@ out = (
     + BIN
 )
 open(GLB, "wb").write(out)
-print(f"{GLB}: {len(out) // 1024} KB")
+ktx2.model(GLB)
 
 # ---------- credits, shown in the game
 used = []

@@ -23,6 +23,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "swisstopo")]
+sys.path.append(os.path.dirname(HERE))
+import ktx2
 import make_realistic as MR
 
 
@@ -75,10 +77,10 @@ def main():
         T = O["size"]
         I, J = np.floor(X / T).astype(int), np.floor(Z / T).astype(int)
         for i, j in set(zip(I.tolist(), J.tolist())):
-            im = cv2.imread(f"{O['dir']}/{i}_{j}.jpg")
+            im = ktx2.read_tile(O["dir"], i, j)
             if im is None:
                 continue
-            im = cv2.blur(im, (5, 5)).astype(np.float32)
+            im = cv2.blur(np.asarray(im)[:, :, ::-1], (5, 5)).astype(np.float32)
             k = (I == i) & (J == j)
             n = im.shape[0]
             q = im[

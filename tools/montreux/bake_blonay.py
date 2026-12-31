@@ -102,3 +102,8 @@ bpy.ops.export_scene.gltf(
     export_materials="EXPORT",
 )
 print("exported", os.path.getsize("./blonay.glb") // 1024, "KB")
+
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import ktx2
+
+ktx2.model("./blonay.glb")

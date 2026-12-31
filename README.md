@@ -45,6 +45,16 @@ Runs on WebGPU where the browser supports it, with an automatic WebGL 2 fallback
 
 It flies exactly like the dragonfly: it hovers, lands on ground or water and reaches 1500 km/h. Hold B (or the FIRE button) to breathe fire on what lies ahead. The higher it flies, the steeper it aims; from more than about 400 m up the flames die out before the ground. Houses burn and turn black, fields and roads are scorched, and the lake only steams. Fires and smoke last until the page is reloaded, up to 360 seats of fire at once (160 in light mode); past that the oldest go out.
 
+## Textures
+
+New textures are KTX2: about the size of a JPEG, but they stay compressed in video memory and take an eighth of it there.
+The tools write them through `tools/ktx2.py`, which fetches Khronos' `ktx` program once into `build/ktx`. To convert a
+model or an area's photos that still hold JPEGs (the game reads both):
+
+```
+uv run python tools/ktx2.py data/real_sion.glb data/ortho_sion
+```
+
 ## Tests
 
 ```
@@ -52,7 +62,7 @@ uv run playwright install chromium   # once: the browser that plays the game
 uv run pytest
 ```
 
-`tests/test_tools.py` checks the map and castle tools on made-up data; `tests/test_game.py` plays the game in light mode in a headless browser. GitHub runs them, and the linters, on every push to `main`.
+`tests/test_tools.py` checks the map and castle tools on made-up data; `tests/test_game.py` plays the game in light mode in a headless browser. GitHub runs the linters and the tool tests on every push to `main`; the game's tests need a graphics card, so there they run only when started by hand (Actions > Tests > Run workflow).
 
 ## Controls
 

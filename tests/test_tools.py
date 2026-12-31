@@ -2,6 +2,7 @@
 
 import ast
 import gzip
+import io
 import json
 import pickle
 import runpy
@@ -13,6 +14,7 @@ from pathlib import Path
 
 import pytest
 import requests
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
@@ -121,3 +123,63 @@ def test_no_matching_file_is_said_so(monkeypatch):
     monkeypatch.setattr(fetch_swisstopo, "stac_items", lambda coll, bbox: [])
     with pytest.raises(SystemExit, match="no matching file in some.collection"):
         fetch_swisstopo.latest_asset("some.collection", [6, 46, 7, 47], lambda k: True)
+
+
+@pytest.fixture
+def ktx2():
+    sys.path.append(str(TOOLS))
+    import ktx2
+
+    if not ktx2.find(fetch=False):
+        pytest.skip("no ktx program: any use of tools/ktx2.py fetches it")
+    return ktx2
+
+
+def flag(size=(64, 64)):
+    """Red above, blue below."""
+    im = Image.new("RGB", size, (200, 30, 30))
+    im.paste((30, 30, 200), (0, size[1] // 2, size[0], size[1]))
+    return im
+
+
+def test_ktx2_tile_comes_back_the_right_way_up(ktx2, tmp_path):
+    folder = tmp_path / "ortho_x"
+    folder.mkdir()
+    flag().save(folder / "1_-2.jpg", quality=95)
+    man = tmp_path / "ortho.json"
+    man.write_text(json.dumps({"x": {"dir": "data/ortho_x", "tiles": [[1, -2]]}}))
+    ktx2.tiles(folder)
+    assert [f.name for f in folder.iterdir()] == ["1_-2.ktx2"]
+    assert json.loads(man.read_text())["x"]["ext"] == "ktx2"
+    im = ktx2.read_tile(folder, 1, -2)
+    assert im.getpixel((32, 8))[0] > 150 and im.getpixel((32, 56))[2] > 150
+    assert ktx2.read_tile(folder, 5, 5) is None
+
+
+def test_ktx2_model_and_its_jpeg_copy(ktx2, tmp_path):
+    buf = io.BytesIO()
+    flag((62, 33)).save(buf, "JPEG")  # sides that are no multiple of 4
+    J = dict(
+        asset=dict(version="2.0"),
+        images=[dict(bufferView=1, mimeType="image/jpeg")],
+        textures=[dict(source=0, sampler=0)],
+        materials=[dict(pbrMetallicRoughness=dict(baseColorTexture=dict(index=0)))],
+        bufferViews=[dict(buffer=0), dict(buffer=0)],
+    )
+    glb, copy = tmp_path / "a.glb", tmp_path / "b.glb"
+    ktx2._write(glb, J, [b"mesh", buf.getvalue()])
+    ktx2.model(glb)
+    once = glb.read_bytes()
+    J, B = ktx2._read(glb)
+    assert J["images"][0]["mimeType"] == "image/ktx2"
+    assert J["textures"] == [dict(sampler=0, extensions={ktx2.EXT: dict(source=0)})]
+    assert J["extensionsRequired"] == [ktx2.EXT]
+    assert B[:4] == b"mesh"
+    ktx2.model(glb)
+    assert glb.read_bytes() == once
+    ktx2.plain(glb, copy)
+    J, B = ktx2._read(copy)
+    v = J["bufferViews"][1]
+    im = Image.open(io.BytesIO(B[v["byteOffset"] : v["byteOffset"] + v["byteLength"]]))
+    assert (im.format, im.size) == ("JPEG", (64, 32))
+    assert J["textures"] == [dict(sampler=0, source=0)] and "extensionsRequired" not in J

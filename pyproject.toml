@@ -48,7 +48,7 @@ ignore = [
 
 [tool.ty.environment]
 # The tools run as standalone scripts and import their neighbours, so each folder is a search path.
-extra-paths = ["tools/castle", "tools/chillon", "tools/montreux", "tools/realistic", "tools/swisstopo"]
+extra-paths = ["tools", "tools/castle", "tools/chillon", "tools/montreux", "tools/realistic", "tools/swisstopo"]
 
 [tool.ty.analysis]
 # These come with Blender, not from PyPI.

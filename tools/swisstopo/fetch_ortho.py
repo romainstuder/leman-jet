@@ -5,12 +5,12 @@ fetch_ortho.py — drape swisstopo's aerial photos (SWISSIMAGE 10 cm) over the g
   uv run python tools/swisstopo/fetch_ortho.py dorigny --bbox 6.555,46.513,6.592,46.530          # lon/lat box
   uv run python tools/swisstopo/fetch_ortho.py geneve --near "Genève" --size 3000 --res 0.6
 
-Writes data/ortho_<area>/<i>_<j>.jpg (square tiles in game metres, north up) and adds the area to data/ortho.json,
+Writes data/ortho_<area>/<i>_<j>.ktx2 (square tiles in game metres, north up) and adds the area to data/ortho.json,
 which index.html reads at start. The newest flight is used for every 1 km sheet; only the needed overview level of each
 cloud-optimised GeoTIFF is read over HTTP, so a 3 km × 2 km area downloads in about a minute.
 
 Data: SWISSIMAGE © swisstopo, open government data (https://www.geo.admin.ch/terms-of-use).
-Needs: pip install rasterio pyproj numpy opencv-python requests
+Needs: pip install rasterio pyproj numpy opencv-python requests pillow
 """
 
 import argparse
@@ -23,8 +23,12 @@ import cv2
 import numpy as np
 import rasterio
 import requests
+from PIL import Image
 from pyproj import Transformer
 from rasterio.enums import Resampling
+
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import ktx2
 
 LON0, LAT0, KX, KZ = 6.55, 46.40, 76600, 111200
 STAC = "https://data.geo.admin.ch/api/stac/v1/collections/ch.swisstopo.swissimage-dop10/items"
@@ -137,10 +141,14 @@ def main():
     if a.ring:
         if M[a.area]["size"] != T:
             sys.exit(f"tiles must be {M[a.area]['size']:g} m wide like the area's own")
+        if M[a.area].get("ext") != "ktx2":
+            ktx2.tiles(od)  # one kind of file per area
+            M = json.load(open(man))
         tiles = [list(t) for t in M[a.area]["tiles"]]
         near = sorted(map(tuple, M[a.area].get("fine") or tiles))
         M[a.area]["fine"] = [list(t) for t in near]
     have = {tuple(t) for t in tiles}
+    new = []
     for i in range(i0, i1):
         for j in range(j0, j1):
             if (i, j) in have:
@@ -154,15 +162,22 @@ def main():
             t = cv2.remap(mos, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
             if (t.max(2) == 0).mean() > (0.02 if a.ring else 0.999):
                 continue  # nothing there, or half of it beyond the border
-            cv2.imwrite(
-                os.path.join(od, f"{i}_{j}.jpg"),
-                cv2.cvtColor(t, cv2.COLOR_RGB2BGR),
-                [cv2.IMWRITE_JPEG_QUALITY, 80],
-            )
+            new.append((i, j, t))
             tiles.append([i, j])
+
+    def write(job):
+        i, j, t = job
+        f = os.path.join(od, f"{i}_{j}")
+        with open(f + ".ktx2", "wb") as o:
+            o.write(ktx2.encode(Image.fromarray(t), tile=True))
+        if os.path.exists(f + ".jpg"):  # the same photo from before KTX2
+            os.remove(f + ".jpg")
+
+    ktx2.many(write, new)
     M[a.area] = dict(
         size=T,
         dir=f"data/ortho_{a.area}",
+        ext="ktx2",
         tiles=tiles,
         **({"fine": M[a.area]["fine"]} if a.ring else {}),
         source="SWISSIMAGE 10 cm © swisstopo",

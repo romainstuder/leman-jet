@@ -35,7 +35,9 @@ from shapely.ops import unary_union
 from shapely.prepared import prep
 
 sys.path.insert(0, HERE)
+sys.path.append(os.path.dirname(HERE))
 import gdb3d
+import ktx2
 
 S = site()
 B = json.load(open("box.json"))
@@ -273,10 +275,18 @@ def glb_matrix(origin):
     return [[cx_[0], cx_[1], 0, cx_[2]], [cy_[0], cy_[1], 0, cy_[2]], [0, 0, 1, 0], [0, 0, 0, 1]]
 
 
+def for_blender(glb):
+    """Blender cannot read KTX2: it gets a copy with JPEGs, next to the renders."""
+    if not os.path.exists(os.path.join(ROOT, glb)):
+        return os.path.join(ROOT, glb)
+    out = os.path.abspath(os.path.join("render", os.path.basename(glb)))
+    os.makedirs("render", exist_ok=True)
+    ktx2.plain(os.path.join(ROOT, glb), out)
+    return out
+
+
 M = glb_matrix(RJ["origin"])
-extras = [
-    dict(glb=os.path.join(ROOT, e2["glb"]), matrix=glb_matrix(e2["origin"])) for _, e2 in others
-]
+extras = [dict(glb=for_blender(e2["glb"]), matrix=glb_matrix(e2["origin"])) for _, e2 in others]
 top = np.load("top.npy")
 inm = rasterio.features.geometry_mask([outline], (H, W), rs, invert=True)
 zmax = float(np.nanmax(np.where(inm, top, np.nan))) - DATUM
@@ -495,7 +505,7 @@ json.dump(
         horizon=R2 if R2 > R else 0,
         far=dict(step=FAR),
         near=dict(box=[B["e0"] - ce, B["n0"] - cn, B["e1"] - ce, B["n1"] - cn], step=1.0),
-        castle_glb=os.path.join(ROOT, RJ["glb"]),
+        castle_glb=for_blender(RJ["glb"]),
         castle_matrix=M,
         extras=extras,
         trees=trees,
