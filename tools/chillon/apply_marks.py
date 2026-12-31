@@ -15,12 +15,14 @@ import io
 import json
 import math
 import os
-import shutil
 import struct
 import sys
 
 import numpy as np
 from PIL import Image, ImageOps
+
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import ktx2
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -133,7 +135,7 @@ def ensure_base():
         sys.exit(
             f"{os.path.relpath(BASE, ROOT)} is missing and {os.path.basename(GLB)} already has photos on it: rebuild it with build_chillon.py (see README.md)"
         )
-    shutil.copy(GLB, BASE)
+    ktx2.plain(GLB, BASE)  # the base keeps JPEGs: Blender and this tool read them
 
 
 ensure_base()
@@ -337,7 +339,7 @@ out = (
     + BIN
 )
 open(GLB, "wb").write(out)
-print(f"{GLB}: {len(out) // 1024} KB")
+ktx2.model(GLB)
 
 # ---------- credits, shown in the game
 used = []

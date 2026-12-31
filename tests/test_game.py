@@ -449,3 +449,32 @@ def test_glow_changes_do_not_pile_up_by_day(page):
     assert waiting > 5
     assert not page.evaluate("__fire.glowing()")  # the tests play by day
     page.wait_for_function("__fire.waiting() === 0", timeout=5000)
+
+
+def test_ktx2_photo_and_model(page):
+    # a photo tile: half size leaves out the biggest copy, and it stays compressed
+    size, copies, packed = page.evaluate(
+        """async () => {const t = await __ktx2.orthoTex('tests/data/tile.ktx2', 32);
+             return [t.image.width, t.mipmaps.length, t.isCompressedTexture]}"""
+    )
+    assert (size, copies, packed) == (32, 6, True)
+    assert page.evaluate("__ktx2.orthoTex('tests/data/none.ktx2').then(t => t === null)")
+    # Chillon's model has KTX2 inside
+    page.evaluate("() => {document.getElementById('viewBtn').click(); __setView(0)}")
+    page.wait_for_function("__ST.chillon && __ST.chillon.state === 'on'", timeout=30000)
+    maps = page.evaluate(
+        """() => {const kinds = new Set();
+             __ST.chillon.g.traverse(o => {for (const m of [].concat(o.material || []))
+               if (m.map) kinds.add(!!m.map.isCompressedTexture)});
+             return [...kinds]}"""
+    )
+    assert maps == [True]
+
+
+def test_big_ktx2_texture_is_halved_in_every_copy(page):
+    sizes = page.evaluate(
+        """async () => {const t = await __ktx2.orthoTex('tests/data/tile.ktx2', 64), c = t.clone();
+             __ktx2.shrinkTex({traverse: f => f({material: [{map: t}, {map: c}]})}, 16);
+             return [t, c].map(t => [t.image.width, t.mipmaps[0].width, t.mipmaps.length])}"""
+    )
+    assert sizes == [[16, 16, 5], [16, 16, 5]]

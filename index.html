@@ -2108,7 +2108,7 @@ const FIRE=(()=>{
   return Object.assign(st,{update,burn,clearing,houseAt,houseH,chars,own,deckAt,tops,roar:()=>vol?vol.gain.value:0,waiting:()=>Gl.A.updateRanges.length,glowing:()=>Gl.s.visible})})();
 window.__fire=FIRE;
 window.__tex=()=>{const seen=new Set(),by={};scene.traverse(o=>{const ms=o.material?[].concat(o.material):[];let top=o;while(top.parent&&top.parent!==scene)top=top.parent;const k=(top.name||top.type)+(top.visible?'':'(hidden)');
-  for(const m of ms)for(const v of Object.values(m))if(v&&v.isTexture&&!seen.has(v)){seen.add(v);const im=v.image;const w=im&&(im.width||im.videoWidth)||0,h=im&&(im.height||im.videoHeight)||0;by[k]=(by[k]||0)+w*h*4*1.33/1e6}});
+  for(const m of ms)for(const v of Object.values(m))if(v&&v.isTexture&&!seen.has(v)){seen.add(v);const im=v.image;const w=im&&(im.width||im.videoWidth)||0,h=im&&(im.height||im.videoHeight)||0;by[k]=(by[k]||0)+(v.isCompressedTexture?v.mipmaps.reduce((s,q)=>s+q.data.byteLength,0):w*h*4*1.33)/1e6}});
   return Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,15).map(([k,v])=>k+':'+Math.round(v)).join(' | ')};   // tests
 window.__spr=()=>{const r=[];scene.traverse(o=>{if(o.isSprite&&o.material.map){const im=o.material.map.image;r.push((o.name||o.parent?.name||'?')+':'+(im?im.width+'x'+im.height:'?')+(o.visible?'':'h'))}});return r.length+' '+r.slice(0,12).join(' ')};
 window.__mem=()=>({...R.info.memory,photos:Object.keys(ORTHO_TEX).length});
@@ -3052,7 +3052,7 @@ for(const L of GVA.list){let [x,z]=P(...L.ll),yaw=L.yaw||0;
       x=b.cx;z=b.cz;yaw=Math.atan2(fx,fz);L.snapped=true}}
   GVA.marks[L.n]={x,z,r:L.r,yaw,def:L}}
 async function buildGeneva(){
-  let gltf;try{const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');gltf=await new GLTFLoader().loadAsync('geneva.glb')}catch(e){console.warn('geneva.glb not loaded',e);return}
+  let gltf;try{gltf=await (await modelLoader()).loadAsync('geneva.glb')}catch(e){console.warn('geneva.glb not loaded',e);return}
   const root=gltf.scene,grp=new THREE.Group();grp.name='Genève';
   root.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;const m=o.material;for(const k of['map','aoMap'])if(m[k])m[k].anisotropy=8}});
   const reg=(x,z,r)=>{const k=ROAD.key(Math.floor(x/30),Math.floor(z/30));if(!HOUSES.has(k))HOUSES.set(k,[]);HOUSES.get(k).push({x,z,r})};
@@ -3082,7 +3082,7 @@ const dorCovers=(x,z)=>{for(const k in DOR_FP){const f=DOR_FP[k];if(Math.abs(x-f
 // the rest of each campus in its own style: EPFL's metal-panelled blocks, UNIL's concrete bands
 GVA_RESTYLE.push({c:P(6.5665,46.5205),r:430,h:17,tex:'epfl'},{c:P(6.5800,46.5235),r:400,h:14,tex:'unil'});
 async function buildDorigny(){
-  let gltf;try{const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');gltf=await new GLTFLoader().loadAsync('dorigny.glb')}catch(e){console.warn('dorigny.glb not loaded',e);return}
+  let gltf;try{gltf=await (await modelLoader()).loadAsync('dorigny.glb')}catch(e){console.warn('dorigny.glb not loaded',e);return}
   const grp=new THREE.Group();grp.name='Dorigny';
   gltf.scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;const m=o.material;for(const k of['map','aoMap'])if(m[k])m[k].anisotropy=8}});
   for(const k in DOR_FP){const f=DOR_FP[k],src=gltf.scene.getObjectByName('dor_'+k);if(!src)continue;const o=src.clone();
@@ -3097,12 +3097,21 @@ async function buildDorigny(){
 // aerial-photo textures, shared and counted: a texture nobody near uses is freed (each 1024² tile is ~5 MB of video memory)
 // Two sizes: the full 1024 px close by, a 512 px copy (a quarter of the memory) further off and on the towns' roofs.
 const ORTHO_TEX={},ORTHO_N={};
+// KTX2 textures (tools/ktx2.py) stay compressed in video memory and bring their own smaller copies; JPEGs still work too
+var KTX,MODELS,ORTHO_LIST;
+function ktx2(){return KTX||(KTX=import('three/addons/loaders/KTX2Loader.js').then(m=>new m.KTX2Loader().setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/basis/').detectSupport(R)).catch(e=>{KTX=null;throw e}))}
+function modelLoader(){return MODELS||(MODELS=Promise.all([import('three/addons/loaders/GLTFLoader.js'),ktx2()]).then(([m,k])=>new m.GLTFLoader().setKTX2Loader(k)).catch(e=>{MODELS=null;throw e}))}
+// a compressed texture is made smaller by leaving out its biggest copies
+function dropTo(t,max){while(t.mipmaps.length>1&&Math.max(t.mipmaps[0].width,t.mipmaps[0].height)>max)t.mipmaps.shift();const{width,height}=t.mipmaps[0];t.image={width,height};return t}
+const orthoList=()=>ORTHO_LIST||(ORTHO_LIST=fetch('data/ortho.json').then(r=>r.ok?r.json():{}).catch(()=>({})));
 // an area's photos can also come in one file (ortho.json: "pack" and "index", as on the web page): cut each photo out of it
 const ORTHO_PACK={};
 async function orthoSrc(url){const k=url.lastIndexOf('/'),p=ORTHO_PACK[url.slice(0,k)],e=p&&p.index[url.slice(k+1)];if(!e)return url;
   p.blob=p.blob||fetch(p.pack).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()});
-  try{return URL.createObjectURL((await p.blob).slice(e[0],e[0]+e[1],'image/jpeg'))}catch(x){p.blob=null;return url}}
-function orthoLoad(url,size){return new Promise(async res=>{const im=new Image(),src0=await orthoSrc(url),done=()=>{if(src0!==url)URL.revokeObjectURL(src0)};im.decoding='async';
+  try{return URL.createObjectURL((await p.blob).slice(e[0],e[0]+e[1],url.endsWith('.ktx2')?'image/ktx2':'image/jpeg'))}catch(x){p.blob=null;return url}}
+function orthoLoad(url,size){if(url.endsWith('.ktx2'))return Promise.all([ktx2(),orthoSrc(url)]).then(([l,src])=>l.loadAsync(src).finally(()=>{if(src!==url)URL.revokeObjectURL(src)}))
+    .then(t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return size?dropTo(t,size):t}).catch(()=>null);
+  return new Promise(async res=>{const im=new Image(),src0=await orthoSrc(url),done=()=>{if(src0!==url)URL.revokeObjectURL(src0)};im.decoding='async';
   im.onload=()=>{let src=im;if(size&&im.width>size){const c=document.createElement('canvas');c.width=c.height=size;c.getContext('2d').drawImage(im,0,0,size,size);src=c}
     const t=src===im?new THREE.Texture(im):new THREE.CanvasTexture(src);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;t.needsUpdate=true;res(t);if(src===im)im.decode?.().finally(done);else done()};
   im.onerror=()=>{done();res(null)};im.src=src0})}
@@ -3116,9 +3125,12 @@ const nearXZ=()=>[cam.position.x,cam.position.z];
 // dropped from video memory. They are re-sent to the graphics card from the copies kept here when you come back.
 // big textures in the hand-built towns are kept at 1024 px at most (a 2048 one takes four times the memory)
 function shrinkTex(root,max=1024){const done=new Set();root.traverse(o=>{for(const m of o.material?[].concat(o.material):[])for(const v of Object.values(m)){
-  if(!v||!v.isTexture||done.has(v.source))continue;done.add(v.source);const im=v.image;if(!im||!(im.width>max||im.height>max))continue;
+  if(!v||!v.isTexture)continue;
+  if(v.isCompressedTexture){if(!done.has(v)){done.add(v);dropTo(v,max);v.needsUpdate=true}continue}   // each copy of such a texture has its own list of sizes
+  if(done.has(v.source))continue;done.add(v.source);const im=v.image;if(!im||!(im.width>max||im.height>max))continue;
   const f=max/Math.max(im.width,im.height),c=document.createElement('canvas');c.width=Math.round(im.width*f);c.height=Math.round(im.height*f);
   c.getContext('2d').drawImage(im,0,0,c.width,c.height);if(im.close)im.close();v.source.data=c;v.source.needsUpdate=true}})}
+window.__ktx2={orthoTex,shrinkTex};   // tests
 var SLEEPERS;
 function sleeper(grp,rIn=7000,rOut=9500){
   if(!SLEEPERS){SLEEPERS=[];setInterval(()=>{const[x,z]=nearXZ();for(const S of SLEEPERS){const b=S.box,d=Math.hypot(Math.max(0,b.min.x-x,x-b.max.x),Math.max(0,b.min.z-z,z-b.max.z));
@@ -3185,13 +3197,13 @@ const PHOTOCOL=Fn(()=>{const w=positionWorld,d=length(cameraPosition.sub(w)),nr=
   const sat=max(max(c.r,c.g),c.b).sub(min(min(c.r,c.g),c.b)).div(l.add(.02)),gr=mix(float(.22),float(1),smoothstep(.12,.4,sat));   // tarmac and concrete are smoother than grass
   return vec4(c.rgb.mul(k).mul(g.mul(gr).mul(1.15).add(r.mul(.5)).add(1).max(.3)),c.a)})();
 async function buildOrtho(){
-  let man;try{const r=await fetch('data/ortho.json');if(!r.ok)return;man=await r.json()}catch(e){return}
+  const man=await orthoList();
   const grp=new THREE.Group();grp.name='Aerial photos';scene.add(grp);const tiles=[];
   for(const area of Object.values(man)){if(area.pack)ORTHO_PACK[area.dir]=area;
     const T=area.size,I=area.tiles.map(t=>t[0]),J=area.tiles.map(t=>t[1]);
     const X0=Math.min(...I)*T,X1=(Math.max(...I)+1)*T,Z0=Math.min(...J)*T,Z1=(Math.max(...J)+1)*T,FADE=90;
     const has=new Set(area.tiles.map(t=>t.join())),fine=area.fine&&new Set(area.fine.map(t=>t.join()));PHOTOS.push({b:[X0,X1,Z0,Z1],R:fine?5600:2300,T});
-    for(const[i,j]of area.tiles)tiles.push({i,j,T,FADE,IN:fine?6000:ORTHO_IN,OUT:fine?7200:ORTHO_OUT,n:fine&&!fine.has(i+','+j)?32:64,lift:.06,e:[has.has((i-1)+','+j),has.has((i+1)+','+j),has.has(i+','+(j-1)),has.has(i+','+(j+1))],url:`${area.dir}/${i}_${j}.jpg`,cx:i*T+T/2,cz:j*T+T/2,mesh:null,on:0,held:0,pend:0})}
+    for(const[i,j]of area.tiles)tiles.push({i,j,T,FADE,IN:fine?6000:ORTHO_IN,OUT:fine?7200:ORTHO_OUT,n:fine&&!fine.has(i+','+j)?32:64,lift:.06,e:[has.has((i-1)+','+j),has.has((i+1)+','+j),has.has(i+','+(j-1)),has.has(i+','+(j+1))],url:`${area.dir}/${i}_${j}.${area.ext||'jpg'}`,cx:i*T+T/2,cz:j*T+T/2,mesh:null,on:0,held:0,pend:0})}
   function make(t){   // the tile's ground, draped on the terrain, built the first time it is needed
     const{i,j,T,FADE,n}=t,g=new THREE.PlaneGeometry(T,T,n,n);g.rotateX(-Math.PI/2);
     const pos=g.attributes.position,uv=g.attributes.uv,fade=new Float32Array(pos.count);
@@ -3232,7 +3244,7 @@ function photoMat(m){const n=m.name||'';if(!/^(castle|chillon)_/.test(n))return 
   nm.userData.from=m.uuid;return PM[m.uuid]=nm}
 // the generated models (towns, castles, villages): loaded when you come within 5 km, freed beyond 8 km
 async function buildRealistic(){
-  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js'),gl=new GLTFLoader();
+  const gl=await modelLoader(),man=await orthoList();
   for(const a of Object.values(REAL))if(a.credits)$('credPhotos').textContent+=a.credits+' ';   // photo authors (tools/chillon/apply_marks.py)
   const ST={};let busy=false;window.__ST=ST;
   const handBuilt=rp=>rp==='chillon'?castle:scene.getObjectByName({blonay:'BlonayCastle',gruyeres:'GruyeresTown'}[rp]||rp);
@@ -3246,7 +3258,7 @@ async function buildRealistic(){
     const urls=[];g.scene.position.set(a.origin[0],0,a.origin[1]);
     g.scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;const ms=Array.isArray(o.material)?o.material:[o.material];
       const vc=o.geometry.attributes.color_1;if(vc){o.geometry.setAttribute('color',vc);for(const m of ms)m.vertexColors=true}   // the roof tints
-      for(const m of ms){const r=/^roof@(-?\d+)_(-?\d+)/.exec(m.name);if(r){const u=`${a.ortho}/${r[1]}_${r[2]}.jpg`;urls.push(u);const get=n=>orthoTex(u).then(t=>{if(st.g!==g.scene)return;if(t){m.map=t;m.color.setScalar(1.12);m.roughness=.85;m.needsUpdate=true}
+      for(const m of ms){const r=/^roof@(-?\d+)_(-?\d+)/.exec(m.name);if(r){const u=`${a.ortho}/${r[1]}_${r[2]}.${Object.values(man).find(m=>m.dir===a.ortho)?.ext||'jpg'}`;urls.push(u);const get=n=>orthoTex(u).then(t=>{if(st.g!==g.scene)return;if(t){m.map=t;m.color.setScalar(1.12);m.roughness=.85;m.needsUpdate=true}
           else setTimeout(()=>{if(st.g===g.scene){orthoFree(u);get(n+1)}},retryIn(n))});get(1)}
         else if(m.map)m.map.anisotropy=8}
       if(PHOTO)o.material=Array.isArray(o.material)?o.material.map(photoMat):photoMat(o.material)});
@@ -3304,7 +3316,7 @@ async function buildLife(C0,R0,outlines){
       v.set(px,walkGround(px,pz)+Math.abs(Math.sin(acc*7+i))*.04,pz);m.compose(v,q,one);people.setMatrixAt(i,m)}
     people.instanceMatrix.needsUpdate=true})}
 async function buildMontreux(){
-  let gltf;try{const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');gltf=await new GLTFLoader().loadAsync('montreux.glb')}
+  let gltf;try{gltf=await (await modelLoader()).loadAsync('montreux.glb')}
   catch(e){console.warn('montreux.glb not loaded',e);return}
   const root=gltf.scene,grp=new THREE.Group();grp.name='Montreux';MTX.root=root;
   root.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;const m=o.material;for(const k of ['map','aoMap'])if(m[k])m[k].anisotropy=8;if(m.aoMap)m.aoMapIntensity=1}});
@@ -3446,7 +3458,7 @@ function buildA9(){
 // ---------- Blonay: the castle on its rock and the village round it (Blender models in blonay.glb) ----------
 const BLO={castle:P(6.8900,46.46944),centre:P(6.8935,46.4660),ready:false};
 async function buildBlonay(){
-  let gltf;try{const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');gltf=await new GLTFLoader().loadAsync('blonay.glb')}catch(e){console.warn('blonay.glb not loaded',e);return}
+  let gltf;try{gltf=await (await modelLoader()).loadAsync('blonay.glb')}catch(e){console.warn('blonay.glb not loaded',e);return}
   const root=gltf.scene,grp=new THREE.Group();grp.name='Blonay';
   root.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;const m=o.material;for(const k of ['map','aoMap'])if(m[k])m[k].anisotropy=8}});
   const [cx,cz]=BLO.castle,cast=root.getObjectByName('castle').clone();cast.name='BlonayCastle';const yaw=downhill(cx,cz);

@@ -31,7 +31,7 @@ uv run python tools/swisstopo/fetch_ortho.py geneve --near "Genève" --size 3000
 ```
 
 This reads swisstopo's aerial photos (SWISSIMAGE, 10 cm) straight from the cloud-optimised files, resamples them onto the game
-grid at 0.5 m per pixel (`--res`) and writes `data/ortho_<area>/<i>_<j>.jpg` plus `data/ortho.json`. The game drapes the tiles
+grid at 0.5 m per pixel (`--res`) and writes `data/ortho_<area>/<i>_<j>.ktx2` plus `data/ortho.json`. The game drapes the tiles
 over the terrain and fades them out at the edge of the area. About 2.5 MB per km²; needs `opencv-python` as well.
 
 ## Add a start town anywhere in Switzerland
