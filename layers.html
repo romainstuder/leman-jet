@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Léman Jet layers</title>
+<meta name="claude:search" content="A 3D viewer of the map layers behind the Léman Jet game. Pick a place around Lake Geneva and it cuts out a block of terrain, then lifts the layers apart like an exploded drawing: lake, rivers, woods, aerial photos, roads, railways, buildings, castles, trees and place names. Each layer can be switched on or off.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+/* One look for both themes: a plaster relief model in a dark map room. Ground petrol, model grey-green, layers in the colours of a Swiss map. */
+:root{color-scheme:dark;--bg:#0c2f3d;--panel:#123d4e;--line:#2b5a6c;--ink:#f3f7f5;--soft:#b5cbd2;--red:#ff5a4f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Overpass,system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 340px;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button,select,input[type=text]{min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 12px}
+button{cursor:pointer}button:hover{border-color:var(--soft)}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--red);height:32px;margin:0;touch-action:pan-y}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#view{position:relative;overflow:hidden;touch-action:none}
+#view canvas{display:block;position:absolute;inset:0}
+#tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#tags div{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform}
+#tags .n{font-size:13px;font-weight:600;color:#fff;text-shadow:0 0 3px #0c2f3d,0 0 3px #0c2f3d,0 0 5px #0c2f3d}
+#tags .n.m{font-size:15px;font-weight:800}
+#tags .l{font-size:14px;font-weight:600;padding-right:10px;border-bottom:2px solid}
+header{position:absolute;left:20px;top:16px;pointer-events:none;text-shadow:0 0 6px var(--bg),0 0 12px var(--bg)}
+h1{margin:0;font-size:32px;line-height:1.05;font-weight:800}
+header p{margin:4px 0 0;color:var(--soft)}
+#at{position:absolute;left:20px;bottom:14px;right:20px;font-size:14px;color:var(--soft);pointer-events:none}
+</style>
+</head>
+<body>
+<main id="view">
+  <div id="tags" aria-hidden="true"></div>
+  <header><h1>Léman Jet layers</h1><p id="where">Opening the map…</p></header>
+  <div id="at"></div>
+</main>
+<style>
+aside{background:var(--panel);overflow-y:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain}
+aside label{display:block;font-weight:600}
+aside label output{float:right;font-weight:400;color:var(--soft)}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px}
+.two select,.two input{width:100%}
+.row{display:flex;gap:8px}.row button{flex:1;padding:0 6px}
+#list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+#list li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-bottom:1px solid var(--line)}
+#list label{display:grid;grid-template-columns:26px minmax(0,1fr);align-items:center;min-height:46px;cursor:pointer;padding:4px 0}
+#list input{appearance:none;width:18px;height:18px;margin:0;border:2px solid var(--c);border-radius:4px;background:none;cursor:pointer}
+#list input:checked{background:var(--c)}
+#list small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
+#list button{border-color:transparent;background:none;color:var(--soft);padding:0 8px;font-size:14px}
+#list button:hover,#list button[aria-pressed=true]{color:#fff;border-color:var(--line)}
+#list li.off label{opacity:.6}
+.src{margin:0;font-size:13px;color:var(--soft)}.src a{color:inherit}
+@media (max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,56fr) minmax(0,44fr)}h1{font-size:24px}header{left:16px;top:12px}#tags .l{font-size:12px;line-height:1.3;border-bottom-width:1px;padding-right:4px}#at{left:16px;bottom:8px}}
+</style>
+<aside aria-label="Layers and view">
+  <div class="two">
+    <label for="place">Place<select id="place"></select></label>
+    <label for="size">Block<select id="size"><option value="4000">4 km</option><option value="8000">8 km</option><option value="16000">16 km</option><option value="32000">32 km</option><option value="64000">64 km</option><option value="112000">112 km</option></select></label>
+  </div>
+  <label for="find">Find a place name<input id="find" type="text" list="all" autocomplete="off" placeholder="Rochers de Naye, Bex…" style="width:100%"></label><datalist id="all"></datalist>
+  <label for="gap">Lift the layers apart<output id="gapv"></output><input id="gap" type="range" min="0" max="100" value="50"></label>
+  <label for="ex">Stretch the heights<output id="exv"></output><input id="ex" type="range" min="10" max="60" value="15"></label>
+  <div class="row"><button id="v3">3D</button><button id="vt">Above</button><button id="vs">Side</button></div>
+  <ul id="list"></ul>
+  <div class="row"><button id="allon">All on</button><button id="alloff">Terrain only</button></div>
+  <p class="src">Drag to turn, scroll or pinch to zoom, right-drag or two fingers to move. Double-click the ground to cut a new block there.</p>
+  <p class="src">Map data: swissTLM3D, swissALTI3D, swissBUILDINGS3D, swissSURFACE3D and SWISSIMAGE © <a href="https://www.swisstopo.admin.ch">swisstopo</a>; shoreline and older roads © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. <span id="cred"></span></p>
+</aside>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+// layers.html: the game's own map files (hmap*.bin, features.json, geo.json, data/) seen as separate layers.
+// x east, z south, in metres from 6.55 E 46.40 N; heights are metres above Lake Geneva (372 m). The chosen block is drawn 100 units wide.
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+{
+const $=i=>document.getElementById(i),LON0=6.55,LAT0=46.40,KX=76600,KZ=111200,LAKE=372,U=100;
+const P=(lon,lat)=>[(lon-LON0)*KX,-(lat-LAT0)*KZ],num=n=>n.toLocaleString('en-GB'),say=t=>{$('where').textContent=t};
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+// ---------- files ----------
+const gunzip=async b=>{const m=new Uint8Array(b,0,2);return m[0]===0x1f&&m[1]===0x8b?new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():b};
+async function bytes(url,tell){const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);if(!tell||!r.body)return gunzip(await r.arrayBuffer());
+  const q=r.body.getReader(),L=[];let n=0;for(;;){const{done,value}=await q.read();if(done)break;L.push(value);n+=value.length;tell(n)}return gunzip(await new Blob(L).arrayBuffer())}
+const json=async(url,tell)=>JSON.parse(new TextDecoder().decode(await bytes(url,tell)));
+const maybe=async(url,d)=>{try{return await json(url)}catch(e){console.warn(e.message);return d}};
+
+let HM=[],F,GEO,ORTHO,REAL,TRACKS;
+async function loadGrids(){const meta=await json('hmap.json');let n=0;
+  HM=await Promise.all(meta.maps.map(async m=>{const d=new Uint16Array(await bytes(m.name+'.bin')),f=new Float32Array(m.W*m.H);
+    for(let j=0;j<m.H;j++){let p=0;for(let i=0;i<m.W;i++){const k=j*m.W+i;p=(p+d[k])&65535;f[k]=p/8-400}}   // each row holds differences, in 1/8 m
+    say(`Terrain ${++n} of ${meta.maps.length}`);return{...m,f}}));
+  HM.sort((a,b)=>b.st-a.st||b.W*b.H-a.W*a.H)}   // coarse first: the finest grid that covers a point wins
+function groundAt(x,z){for(let q=HM.length-1;q>=0;q--){const m=HM[q],u=(x-m.x0)/m.st,v=(z-m.z0)/m.st;if(u<0||v<0||u>=m.W-1||v>=m.H-1)continue;
+    const i=u|0,j=v|0,a=u-i,b=v-j,k=j*m.W+i,f=m.f;return(f[k]*(1-a)+f[k+1]*a)*(1-b)+(f[k+m.W]*(1-a)+f[k+m.W+1]*a)*b}return 0}
+const box=p=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(let i=0;i<p.length;i+=2){if(p[i]<a)a=p[i];if(p[i]>c)c=p[i];if(p[i+1]<b)b=p[i+1];if(p[i+1]>d)d=p[i+1]}return[a,b,c,d]};
+
+// ---------- scene ----------
+const R=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});R.setPixelRatio(Math.min(2,devicePixelRatio));R.localClippingEnabled=true;$('view').prepend(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color('#0c2f3d');
+const cam=new THREE.PerspectiveCamera(32,1,1,2000),ctl=new OrbitControls(cam,R.domElement);ctl.enableDamping=!still;ctl.dampingFactor=.12;ctl.minDistance=12;ctl.maxDistance=600;ctl.maxPolarAngle=1.56;
+const sun=new THREE.DirectionalLight(0xfff3e0,2.6);sun.position.set(-60,90,-50);S.add(sun,new THREE.HemisphereLight(0xdcecf2,0x56665a,1.5));
+const SUN=sun.position.clone().normalize(),uEx={value:1.5},uRes={value:new THREE.Vector2(1,1)},CLIP=[[1,0],[-1,0],[0,1],[0,-1]].map(([x,z])=>new THREE.Plane(new THREE.Vector3(x,0,z),U/2+.01));
+let dirty=true;const wake=()=>{dirty=true};ctl.addEventListener('change',wake);
+
+// ---------- the block: one height grid that everything is laid on ----------
+let W={cx:0,cz:0,S:16000,k:1,n:0,h:null,lo:0,hi:1};
+function cut(cx,cz,size){const n=innerWidth<760?320:480,h=new Float32Array((n+1)**2);let lo=1e9,hi=-1e9;
+  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const v=groundAt(cx+(i/n-.5)*size,cz+(j/n-.5)*size);h[j*(n+1)+i]=v;if(v<lo)lo=v;if(v>hi)hi=v}
+  W={cx,cz,S:size,k:U/size,n,h,lo,hi}}
+const hAt=(x,z)=>{const n=W.n,u=Math.max(0,Math.min(n-.0001,((x-W.cx)/W.S+.5)*n)),v=Math.max(0,Math.min(n-.0001,((z-W.cz)/W.S+.5)*n)),i=u|0,j=v|0,a=u-i,b=v-j,k=j*(n+1)+i,h=W.h;
+  return(h[k]*(1-a)+h[k+1]*a)*(1-b)+(h[k+n+1]*(1-a)+h[k+n+2]*a)*b};
+const X=x=>(x-W.cx)*W.k,Z=z=>(z-W.cz)*W.k,inside=(x,z)=>Math.abs(x-W.cx)<W.S/2&&Math.abs(z-W.cz)<W.S/2;
+const hits=b=>b[2]>W.cx-W.S/2&&b[0]<W.cx+W.S/2&&b[3]>W.cz-W.S/2&&b[1]<W.cz+W.S/2;
+let GRID=null;   // positions and normals shared by the terrain and the sheets laid on it
+function grid(){const n=W.n,N=n+1,p=new Float32Array(N*N*3),q=new Float32Array(N*N*3),u=new Float32Array(N*N*2),I=new Uint32Array(n*n*6),s=2*W.S/n,h=W.h;let o=0;
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=j*N+i;p[3*k]=(i/n-.5)*U;p[3*k+1]=h[k]*W.k;p[3*k+2]=(j/n-.5)*U;u[2*k]=i/n;u[2*k+1]=j/n;
+    const a=(h[k-(i?1:0)]-h[k+(i<n?1:0)])/s,b=(h[k-(j?N:0)]-h[k+(j<n?N:0)])/s,l=Math.hypot(a,1,b);q[3*k]=a/l;q[3*k+1]=1/l;q[3*k+2]=b/l;
+    if(i<n&&j<n){I[o++]=k;I[o++]=k+N;I[o++]=k+1;I[o++]=k+1;I[o++]=k+N;I[o++]=k+N+1}}
+  if(GRID)GRID.dispose();GRID=new THREE.BufferGeometry();GRID.setAttribute('position',new THREE.BufferAttribute(p,3));GRID.setAttribute('normal',new THREE.BufferAttribute(q,3));GRID.setAttribute('uv',new THREE.BufferAttribute(u,2));GRID.setIndex(new THREE.BufferAttribute(I,1))}
+
+// A layer lying on another is drawn slightly nearer to the eye (pull), so that it never sinks into the ground below it.
+const LIT=`uniform float uEx;uniform vec3 uSun;float lit(vec3 n){n=normalize(vec3(n.x,n.y/uEx,n.z));return .34+.80*max(dot(n,uSun),0.)+.12*n.y;}`;
+const VERT=`uniform float uPull;varying vec3 vN;varying vec2 vUv;varying float vH;void main(){vN=normal;vUv=uv;vH=position.y;vec4 m=modelViewMatrix*vec4(position,1.);m.xyz*=1.-uPull;gl_Position=projectionMatrix*m;}`;
+const OUT=`gl_FragColor=linearToOutputTexel(gl_FragColor);`;
+const shader=(o,frag,vert=VERT)=>new THREE.ShaderMaterial({uniforms:{uEx,uRes,uSun:{value:SUN},uPull:{value:0},...o.u},vertexShader:vert,fragmentShader:LIT+frag,transparent:!!o.t,side:o.s||THREE.FrontSide,depthWrite:o.w!==false});
+function terrain(g){
+  const step=W.S<=8000?50:W.S<=32000?100:250;
+  const m=shader({u:{k:{value:W.k},st:{value:step}}},`uniform float k,st;varying vec3 vN;varying float vH;
+    void main(){float h=vH/k;vec3 c=mix(vec3(.36,.43,.38),vec3(.62,.62,.55),smoothstep(100.,1300.,h));c=mix(c,vec3(.86,.87,.85),smoothstep(1500.,2300.,h));c=mix(vec3(.17,.31,.36),c,smoothstep(-30.,2.,h));
+      float e=h/st,w=fwidth(e),l=1.-smoothstep(w*.6,w*1.5,abs(fract(e-.5)-.5)),b=1.-smoothstep(w*.9,w*2.,abs(fract(e/5.-.5)-.5)*5.);
+      c=mix(c,vec3(.30,.19,.11),(l*.28+b*.3)*(1.-smoothstep(.25,.6,w)));gl_FragColor=vec4(c*lit(vN),1.);${OUT}}`);
+  g.add(new THREE.Mesh(GRID,m));
+  // the cut sides, down to a flat base
+  const n=W.n,N=n+1,p=[],I=[],base=W.lo*W.k-3/uEx.value,side=(at,flip)=>{const b=p.length/3;for(let i=0;i<=n;i++){const k=at(i);p.push(GRID.attributes.position.getX(k),GRID.attributes.position.getY(k),GRID.attributes.position.getZ(k),GRID.attributes.position.getX(k),base,GRID.attributes.position.getZ(k));
+      if(i<n){const a=b+2*i;flip?I.push(a,a+2,a+1,a+1,a+2,a+3):I.push(a,a+1,a+2,a+1,a+3,a+2)}}};
+  side(i=>n*N+i,false);side(i=>i,true);side(i=>i*N,false);side(i=>i*N+n,true);
+  const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(p,3));q.setIndex(I);
+  g.add(new THREE.Mesh(q,new THREE.ShaderMaterial({uniforms:{k:{value:W.k}},side:THREE.DoubleSide,vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform float k;varying vec3 p;void main(){float s=abs(p.x)>49.99?.72:1.;float b=step(.5,fract(p.y/k/200.));gl_FragColor=vec4(mix(vec3(.20,.13,.09),vec3(.25,.165,.11),b)*s,1.);${OUT}}`})))}
+// a picture draped over the block (woods): painted on a canvas, clear where there is nothing
+function sheet(g,rank,color,paint){const n=2048,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d'),s=n/W.S;x.setTransform(s,0,0,s,-(W.cx-W.S/2)*s,-(W.cz-W.S/2)*s);x.fillStyle='#fff';paint(x);
+  const t=new THREE.CanvasTexture(c);t.flipY=false;t.anisotropy=8;const m=shader({t:true,s:THREE.DoubleSide,u:{t:{value:t},c:{value:new THREE.Color(color)}}},`uniform sampler2D t;uniform vec3 c;varying vec3 vN;varying vec2 vUv;void main(){float a=texture2D(t,vUv).a;if(a<.04)discard;gl_FragColor=vec4(c*lit(vN),a);${OUT}}`);
+  m.uniforms.uPull.value=.0012+rank*.0004;g.add(new THREE.Mesh(GRID,m))}
+// lines: every piece of a line is a ribbon of so many pixels, laid on the ground
+const RIB=new THREE.InstancedBufferGeometry();RIB.setAttribute('position',new THREE.Float32BufferAttribute([0,-1,0,1,-1,0,0,1,0,1,1,0],3));RIB.setIndex([0,1,2,2,1,3]);
+function lines(g,rank,list,style){const B=[],C=[],A=W.S/W.n,q=new THREE.Color();let shown=0;
+  const put=(x0,z0,y0,x1,z1,y1,c,w)=>{B.push(X(x0),y0*W.k,Z(z0),X(x1),y1*W.k,Z(z1));C.push(c.r,c.g,c.b,w)};
+  for(const r of list){if(!hits(r.box||(r.box=box(r.p))))continue;const st=style(r);if(!st)continue;const p=r.p,Y=r.Y,min=A*.6;let lx=p[0],lz=p[1],ly=Y?Y[0]:0,any=false;
+    for(let i=2;i<p.length;i+=2){const x=p[i],z=p[i+1],d=Math.hypot(x-lx,z-lz);if(d<min&&i<p.length-2)continue;
+      if(inside(lx,lz)&&inside(x,z)&&!(st.skip&&st.skip(x,z)&&st.skip(lx,lz))){const m=Y?1:Math.max(1,Math.ceil(d/A/1.5));q.set(st.color?st.color(i/2):st.c);let a=lx,b=lz,h=Y?ly:hAt(a,b);
+        for(let j=1;j<=m;j++){const u=lx+(x-lx)*j/m,v=lz+(z-lz)*j/m,e=Y?Y[i/2]:hAt(u,v);put(a,b,h,u,v,e,q,st.w);a=u;b=v;h=e}any=true}
+      lx=x;lz=z;if(Y)ly=Y[i/2]}
+    if(any)shown++}
+  if(!B.length)return 0;const o=RIB.clone(),ib=new THREE.InstancedInterleavedBuffer(new Float32Array(B),6),cb=new THREE.InstancedInterleavedBuffer(new Float32Array(C),4);
+  o.setAttribute('a',new THREE.InterleavedBufferAttribute(ib,3,0));o.setAttribute('b',new THREE.InterleavedBufferAttribute(ib,3,3));o.setAttribute('col',new THREE.InterleavedBufferAttribute(cb,4,0));o.instanceCount=B.length/6;
+  const m=shader({s:THREE.DoubleSide,u:{uWide:{value:W.S<=8000?.62:W.S<=16000?.5:.38}}},`varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.);${OUT}}`,`uniform float uPull,uWide;uniform vec2 uRes;attribute vec3 a,b;attribute vec4 col;varying vec3 vC;
+    void main(){vC=col.rgb;vec4 A=modelViewMatrix*vec4(a,1.),B=modelViewMatrix*vec4(b,1.);A.xyz*=1.-uPull;B.xyz*=1.-uPull;if(A.z>-1.&&B.z<-1.)A=mix(B,A,(-1.-B.z)/(A.z-B.z));else if(B.z>-1.&&A.z<-1.)B=mix(A,B,(-1.-A.z)/(B.z-A.z));
+      vec4 p=projectionMatrix*A,q=projectionMatrix*B;vec2 d=(q.xy/q.w-p.xy/p.w)*uRes;float l=length(d);d=l>1e-5?d/l:vec2(1.,0.);vec4 r=position.x<.5?p:q;r.xy+=(vec2(-d.y,d.x)*position.y+d*(position.x*2.-1.)*.5)*col.w*uWide/uRes*r.w;gl_Position=r;}`);
+  m.uniforms.uPull.value=.0022+rank*.0004;const M=new THREE.Mesh(o,m);M.frustumCulled=false;g.add(M);return shown}
+// flat water: polygons cut to the block
+function clipPoly(p){let L=[];for(let i=0;i<p.length;i+=2)L.push([p[i],p[i+1]]);const x0=W.cx-W.S/2,x1=W.cx+W.S/2,z0=W.cz-W.S/2,z1=W.cz+W.S/2;
+  for(const[a,v,s]of[[0,x0,1],[0,x1,-1],[1,z0,1],[1,z1,-1]]){const o=[];for(let i=0;i<L.length;i++){const p=L[i],q=L[(i+1)%L.length],f=(p[a]-v)*s,g=(q[a]-v)*s;if(f>=0)o.push(p);if(f>=0!==g>=0){const t=f/(f-g);o.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t])}}L=o;if(L.length<3)return[]}return L}
+function water(g,rank,color,list){const p=[],I=[];let shown=0;for(const l of list){if(!hits(l.box||(l.box=box(l.p))))continue;const L=clipPoly(l.p);if(L.length<3)continue;shown++;const b=p.length/3,V=L.map(q=>new THREE.Vector2(q[0],q[1]));const y=l.y===undefined?hAt((l.box[0]+l.box[2])/2,(l.box[1]+l.box[3])/2):l.y;
+    for(const q of L)p.push(X(q[0]),y*W.k,Z(q[1]));for(const t of THREE.ShapeUtils.triangulateShape(V,[]))I.push(b+t[0],b+t[1],b+t[2])}
+  if(!I.length)return 0;const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(p,3));o.setIndex(I);
+  const m=new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,uniforms:{c:{value:new THREE.Color(color)},uPull:{value:.0006+rank*.0003}},vertexShader:`uniform float uPull;varying vec3 v;void main(){vec4 m=modelViewMatrix*vec4(position,1.);v=m.xyz;m.xyz*=1.-uPull;gl_Position=projectionMatrix*m;}`,
+    fragmentShader:`uniform vec3 c;varying vec3 v;void main(){vec3 n=normalize(cross(dFdx(v),dFdy(v)));float f=pow(1.-abs(dot(n,normalize(v))),3.);gl_FragColor=vec4(mix(c,vec3(.75,.9,.96),f*.55),.86);${OUT}}`});g.add(new THREE.Mesh(o,m));return shown}
+
+// ---------- photos: one overview per area, KTX2 (JPEG where that cannot be read) ----------
+const BASIS='https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/basis/';   // as in index.html
+let KTX;const ktx2=()=>KTX||(KTX=import('three/addons/loaders/KTX2Loader.js').then(m=>new m.KTX2Loader().setTranscoderPath(BASIS).detectSupport(R)));
+async function photo(k){const p=PHOTO[k]||(PHOTO[k]=(async()=>{try{const t=await(await ktx2()).loadAsync(`data/layers/${k}.ktx2`);t.anisotropy=8;return t}catch(e){console.warn('KTX2',k,e&&e.message||e);
+      try{const t=await new THREE.TextureLoader().loadAsync(`data/layers/${k}.jpg`);t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;t.needsUpdate=true;return t}catch(e){return null}}})());return p}
+const PHOTO={},span=a=>a.span||(a.span=[Math.min(...a.tiles.map(t=>t[0])),Math.min(...a.tiles.map(t=>t[1])),Math.max(...a.tiles.map(t=>t[0]))+1,Math.max(...a.tiles.map(t=>t[1]))+1]);
+function photos(g,rank){let shown=0;const mine=W;
+  for(const[k,a]of Object.entries(ORTHO)){const T=a.size,[i0,j0,i1,j1]=span(a),t0=a.tiles.filter(([i,j])=>hits([i*T,j*T,i*T+T,j*T+T]));if(!t0.length)continue;shown+=t0.length;
+    const p=[],q=[],u=[],I=[],n=Math.max(1,Math.min(32,Math.ceil(T/(W.S/W.n)))),e=W.S/W.n;
+    for(const[i,j]of t0){const xa=Math.max(i*T,W.cx-W.S/2),xb=Math.min(i*T+T,W.cx+W.S/2),za=Math.max(j*T,W.cz-W.S/2),zb=Math.min(j*T+T,W.cz+W.S/2),b=p.length/3;
+      for(let r=0;r<=n;r++)for(let c=0;c<=n;c++){const x=xa+(xb-xa)*c/n,z=za+(zb-za)*r/n,dx=(hAt(x-e,z)-hAt(x+e,z))/(2*e),dz=(hAt(x,z-e)-hAt(x,z+e))/(2*e),l=Math.hypot(dx,1,dz);
+        p.push(X(x),hAt(x,z)*W.k,Z(z));q.push(dx/l,1/l,dz/l);u.push((x/T-i0)/(i1-i0),(z/T-j0)/(j1-j0));if(r<n&&c<n){const v=b+r*(n+1)+c;I.push(v,v+n+1,v+1,v+1,v+n+1,v+n+2)}}}
+    photo(k).then(t=>{if(!t||W!==mine)return;const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(p,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(q,3));o.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));o.setIndex(I);
+      const m=shader({s:THREE.DoubleSide,u:{t:{value:t}}},`uniform sampler2D t;varying vec3 vN;varying vec2 vUv;void main(){gl_FragColor=vec4(texture2D(t,vUv).rgb*(.55+.55*lit(vN)),1.);${OUT}}`);m.userData.keep=true;m.uniforms.uPull.value=.0008+rank*.0004;g.add(new THREE.Mesh(o,m));wake()})}
+  return shown}
+
+// ---------- buildings: real outlines in small blocks, one box each in large ones ----------
+const realAt=(x,z)=>{for(const k in REAL){const b=REAL[k].box;if(x>b[0]&&x<b[2]&&z>b[1]&&z<b[3])return k}return ''};
+function buildings(g){const L=F.buildings.filter(b=>{const c=b.c||(b.c=[(b.p[0]+b.p[b.p.length>>2<<1])/2,(b.p[1]+b.p[(b.p.length>>2<<1)+1])/2]);return inside(c[0],c[1])}),out=new Map();
+  for(const b of L){const k=b.r===undefined?(b.r=realAt(b.c[0],b.c[1])):b.r;if(!out.has(k))out.set(k,[]);out.get(k).push(b)}
+  const mat=new THREE.MeshLambertMaterial({color:LAYER.buildings.c,side:THREE.DoubleSide,flatShading:true});
+  for(const[k,B]of out){let M;
+    if(L.length<26000){const p=[],q=[];for(const b of B){const f=b.p,n=f.length/2;let y=1e9;for(let i=0;i<n;i++)y=Math.min(y,hAt(f[2*i],f[2*i+1]));const y1=(y+(b.h||7))*W.k,y0=(y-3)*W.k,V=[];
+        for(let i=0;i<n;i++){const j=(i+1)%n,ax=X(f[2*i]),az=Z(f[2*i+1]),bx=X(f[2*j]),bz=Z(f[2*j+1]),l=Math.hypot(bx-ax,bz-az)||1,nx=(bz-az)/l,nz=-(bx-ax)/l;V.push(new THREE.Vector2(ax,az));p.push(ax,y0,az,bx,y0,bz,bx,y1,bz,ax,y0,az,bx,y1,bz,ax,y1,az);for(let r=0;r<6;r++)q.push(nx,0,nz)}
+        for(const t of THREE.ShapeUtils.triangulateShape(V,[]))for(const i of t){p.push(V[i].x,y1,V[i].y);q.push(0,1,0)}}
+      const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(p,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(q,3));M=new THREE.Mesh(o,mat)}
+    else{const c=new THREE.BoxGeometry(1,1,1);c.translate(0,.5,0);M=new THREE.InstancedMesh(c,mat,B.length);const m=new THREE.Matrix4(),min=W.S/2200;   // seen from far, a house keeps a visible size
+      B.forEach((b,i)=>{const f=b.p;let bl=0,ux=1,uz=0;for(let j=0;j<f.length;j+=2){const e=(j+2)%f.length,dx=f[e]-f[j],dz=f[e+1]-f[j+1],l=dx*dx+dz*dz;if(l>bl){bl=l;ux=dx;uz=dz}}const l=Math.sqrt(bl)||1;ux/=l;uz/=l;
+        let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;for(let j=0;j<f.length;j+=2){const s=f[j]*ux+f[j+1]*uz,t=-f[j]*uz+f[j+1]*ux;a0=Math.min(a0,s);a1=Math.max(a1,s);b0=Math.min(b0,t);b1=Math.max(b1,t)}
+        const s=(a0+a1)/2,t=(b0+b1)/2,x=s*ux-t*uz,z=s*uz+t*ux,w=Math.max(min,a1-a0)*W.k,d=Math.max(min,b1-b0)*W.k,h=Math.max(min*.5,(b.h||7)+2)*W.k;
+        m.set(ux*w,0,-uz*d,X(x),0,h,0,(hAt(x,z)-2)*W.k,uz*w,0,ux*d,Z(z),0,0,0,1);M.setMatrixAt(i,m)});M.frustumCulled=false}
+    M.userData.area=k;g.add(M)}
+  return L.length}
+
+// ---------- detailed towns and castles: the game's own models in blocks up to 16 km, markers beyond ----------
+let GL;function models(g){let shown=0;const mine=W,near=W.S<=16000,L=Object.entries(REAL).filter(([k,a])=>hits(a.box));
+  for(const[k,a]of L){shown++;const b=a.box,min=W.S/70,w=Math.max(min,b[2]-b[0]),d=Math.max(min,b[3]-b[1]),x=(b[0]+b[2])/2,z=(b[1]+b[3])/2,h=Math.max(min*.5,near?30:120);let y=-1e9;for(let i=0;i<5;i++)for(let j=0;j<5;j++)y=Math.max(y,hAt(b[0]+(b[2]-b[0])*i/4,b[1]+(b[3]-b[1])*j/4));
+    const o=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w*W.k,h*W.k,d*W.k)),new THREE.LineBasicMaterial({color:LAYER.models.c,clippingPlanes:CLIP}));o.position.set(X(x),(y+h/2)*W.k,Z(z));g.add(o);
+    if(!near||!inside(x,z)&&W.S<8000&&!hits(b))continue;
+    (async()=>{try{GL=GL||Promise.all([import('three/addons/loaders/GLTFLoader.js'),ktx2()]).then(([m,k])=>new m.GLTFLoader().setKTX2Loader(k));const m=(await(await GL).loadAsync(a.glb)).scene;if(W!==mine)return free(m);
+      const key=(a.ortho||'').replace('data/ortho_',''),area=ORTHO[key],tex=area&&await photo(key);if(W!==mine)return free(m);
+      m.traverse(o=>{if(!o.isMesh)return;const vc=o.geometry.attributes.color_1;if(vc)o.geometry.setAttribute('color',vc);
+        for(const q of[].concat(o.material)){q.clippingPlanes=CLIP;if(vc)q.vertexColors=true;if(q.metalness>.5)q.metalness=0;const r=/^roof@(-?\d+)_(-?\d+)/.exec(q.name);
+          if(r&&tex){const[i0,j0,i1,j1]=span(area),t=tex.clone();t.repeat.set(1/(i1-i0),-1/(j1-j0));t.offset.set((+r[1]-i0)/(i1-i0),(+r[2]-j0+1)/(j1-j0));t.needsUpdate=true;q.map=t;q.roughness=.9}}});
+      m.scale.setScalar(W.k);m.position.set(X(a.origin[0]),0,Z(a.origin[1]));m.userData.model=k;g.remove(o);free(o);g.add(m);hideTwins();wake()}catch(e){console.warn('model',k,e.message)}})()}
+  return shown}
+// where a detailed town stands on the ground, the plain boxes of the same houses are hidden
+function hideTwins(){const got=new Set(),on=LAYER.models.on&&gapNow<.05;if(on&&LAYER.models.g)for(const o of LAYER.models.g.children)if(o.userData.model)got.add(o.userData.model);
+  if(LAYER.buildings.g)for(const m of LAYER.buildings.g.children)if(!m.userData.rim)m.visible=!got.has(m.userData.area)}
+
+let TREES;async function trees(g){const mine=W;let shown=0;TREES=TREES||await Promise.all(Object.values(REAL).filter(a=>a.trees).map(async a=>({b:a.trees.box,d:new Uint16Array(await bytes(a.trees.file))})));
+  if(W!==mine)return 0;const L=[];for(const{b,d}of TREES)if(hits(b))for(let i=0;i<d.length;i+=4){const x=b[0]+d[i]/5,z=b[1]+d[i+1]/5;if(inside(x,z))L.push([x,z,d[i+2]/10,d[i+3]])}
+  const step=innerWidth<760?3:1,m=new THREE.Matrix4(),c=new THREE.Color(),min=W.S/2600;
+  for(const kind of[0,1]){const T=L.filter((t,i)=>!!t[3]===!!kind&&i%step===0);shown+=L.filter(t=>!!t[3]===!!kind).length;if(!T.length)continue;const o=kind?new THREE.IcosahedronGeometry(.5,0):new THREE.ConeGeometry(.5,1,5);o.translate(0,kind?.6:.5,0);
+    const M=new THREE.InstancedMesh(o,new THREE.MeshLambertMaterial({flatShading:true}),T.length);T.forEach(([x,z,h],i)=>{const w=Math.max(min,h*(kind?.62:.3))*W.k,e=Math.max(min,h)*W.k,s=.8+((x*13.7+z*7.1)%1+1)%1*.4;m.makeScale(w,e,w).setPosition(X(x),hAt(x,z)*W.k,Z(z));M.setMatrixAt(i,m);M.setColorAt(i,c.set(kind?'#7dbb4a':'#2f7d4f').multiplyScalar(s))});M.frustumCulled=false;g.add(M)}
+  return shown}
+
+// ---------- the layers, from the ground up ----------
+const MAIN=['#ffd23e',2.6],WAY=['#fffaf0',1.5],PATH=['#d8c196',.9],ROAD={0:['#ff8a1f',4.4],1:['#ff8a1f',3.2],2:MAIN,3:MAIN,8:MAIN,5:MAIN,6:WAY,7:WAY,10:PATH,9:PATH,4:PATH};   // 0-3 from OpenStreetMap; the rest as in tools/mapextract/merge.py
+const LAYER={
+  terrain:{t:'Terrain',c:'#a3ac97',u:'height grids',make:g=>{terrain(g);return HM.filter(m=>hits([m.x0,m.z0,m.x0+m.W*m.st,m.z0+m.H*m.st])).length}},
+  lake:{t:'Lake Geneva',c:'#3fb4e6',make:g=>water(g,0,'#1f86bd',[{p:GEO.lake,y:0}])},
+  rivers:{t:'Rivers and streams',c:'#7fd3ff',make:g=>lines(g,1,F.rivers,()=>({c:'#58c4ff',w:1.6,skip:(x,z)=>hAt(x,z)<-1.5}))},
+  ponds:{t:'Small lakes and ponds',c:'#1fd0c8',make:g=>water(g,1,'#13aaa6',F.lakes)},
+  photos:{t:'Aerial photos',c:'#b7c98a',u:'photos',make:g=>photos(g,1)},
+  woods:{t:'Woods',c:'#4fae5a',make:g=>{let n=0;sheet(g,3,'#3d9a50',x=>{for(const f of F.forests){if(!hits(f.box||(f.box=box(f.p))))continue;n++;x.globalAlpha=f.d<1?.55:.92;x.beginPath();for(let i=0;i<f.p.length;i+=2)x.lineTo(f.p[i],f.p[i+1]);x.fill()}});return n}},
+  runways:{t:'Runways',c:'#ffffff',make:g=>lines(g,4,F.runways,()=>({c:'#ffffff',w:6}))},
+  roads:{t:'Roads and paths',c:'#ffd23e',make:g=>lines(g,5,ROADS,r=>{const s=ROAD[r.c]||WAY;return{c:s[0],w:s[1]}})},
+  rails:{t:'Railways',c:'#ff5a4f',make:g=>lines(g,6,F.rails,()=>({c:'#ff4a3f',w:2.2}))},
+  cart:{t:'Mine cart tracks',c:'#ff9ad5',make:g=>lines(g,7,TRACKS,t=>({w:3.4,color:i=>t.k[i]==='2'?'#8c4a72':'#ff9ad5'}))},
+  buildings:{t:'Buildings',c:'#ffc4ad',make:buildings},
+  models:{t:'Detailed towns and castles',c:'#c99bff',make:models},
+  trees:{t:'Surveyed trees',c:'#8fd16a',make:trees},
+  names:{t:'Place names',c:'#ffffff',make:()=>{const L=F.names.filter(n=>inside(n.x,n.z));NAMES=TOWNS.concat(L).filter(n=>inside(n.x,n.z)).sort((a,b)=>weight(b)-weight(a));return L.length}},
+};
+const DENSE=new Map(),weight=n=>{if(n.w===undefined){let s=0;const i=Math.floor(n.x/400),j=Math.floor(n.z/400);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)s+=DENSE.get((i+a)+','+(j+b))||0;n.w=(n.m?1e5:0)+s}return n.w};   // houses round a name: towns before hamlets
+const KEYS=Object.keys(LAYER);let NAMES=[],ROADS=[],only=null,gapTo=.5,gapNow=.5,ready=false;
+for(const k of KEYS){const L=LAYER[k];L.on=true;L.y=0;L.n=undefined;const li=document.createElement('li');li.style.setProperty('--c',L.c);li.innerHTML=`<label><input type="checkbox" checked id="on-${k}"><span>${L.t}<small></small></span></label><button aria-pressed="false" id="only-${k}">Only</button>`;
+  L.li=li;L.small=li.querySelector('small');const b=li.querySelector('button');b.setAttribute('aria-label','Show only '+L.t.toLowerCase());b.onclick=()=>{only=only===k?null:k;refresh()};
+  li.querySelector('input').onchange=e=>{L.on=e.target.checked;only=null;refresh()};$('list').append(li)}
+const seen=k=>only?k===only||k==='terrain':LAYER[k].on;
+function free(o){o.traverse(q=>{if(q.geometry&&q.geometry!==GRID)q.geometry.dispose();for(const m of[].concat(q.material||[])){for(const v of Object.values(m))if(v&&v.isTexture&&!m.userData.keep)v.dispose();if(m.uniforms&&m.uniforms.t&&m.uniforms.t.value&&!m.userData.keep)m.uniforms.t.value.dispose();m.dispose()}})}
+function rim(L){const n=W.n,N=n+1,p=[],at=k=>p.push(GRID.attributes.position.getX(k),GRID.attributes.position.getY(k),GRID.attributes.position.getZ(k));   // the edge of the block, in the layer's colour
+  for(let i=0;i<n;i++)at(i);for(let i=0;i<n;i++)at(i*N+n);for(let i=n;i>0;i--)at(n*N+i);for(let i=n;i>=0;i--)at(i*N);
+  const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(p,3));L.rim=new THREE.Line(o,new THREE.LineBasicMaterial({color:L.c,transparent:true,opacity:.55}));L.rim.userData.rim=true;L.g.add(L.rim)}
+let busy=Promise.resolve();
+function refresh(){busy=busy.then(async()=>{for(const k of KEYS){const L=LAYER[k],on=seen(k);L.li.classList.toggle('off',!on);L.li.querySelector('button').setAttribute('aria-pressed',only===k);
+    if(on&&ready&&L.w!==W){const old=L.g,w=W;L.g=new THREE.Group();L.g.position.y=old?old.position.y:0;L.w=w;L.small.textContent='…';await new Promise(r=>setTimeout(r));
+      let n=0;try{n=await L.make(L.g)}catch(e){console.error(k,e);L.w=null}if(old){S.remove(old);free(old)}if(w!==W){free(L.g);L.g=null;L.w=null;continue}
+      L.n=n;if(k!=='terrain'&&k!=='names'&&n)rim(L);S.add(L.g);L.small.textContent=n?num(n)+' '+(L.u||'')+(L.u?' ':'')+'in this block':'None in this block';wake()}
+    if(L.g)L.g.visible=on}hideTwins();wake()}).catch(e=>console.error(e))}
+
+// ---------- choosing a block ----------
+const SPOT={lake:['Whole lake and Rhône valley',6.72,46.33,112000],montreux:['Montreux',6.925,46.435,16000],vevey:['Vevey and Lavaux',6.80,46.48,16000],lausanne:['Lausanne',6.62,46.52,16000],geneva:['Geneva',6.15,46.205,8000],morges:['Morges',6.498,46.509,8000],pleiades:['Blonay and Les Pléiades',6.903,46.475,8000],chillon:['Château de Chillon',6.929,46.416,4000],gruyeres:['Gruyères',7.082,46.584,4000],tanay:['Lac de Tanay',6.837,46.346,8000],chablais:['Chablais, Aigle to Martigny',7.0,46.21,32000],sion:['Sion',7.36,46.23,8000],delemont:['Delémont',7.35,47.363,8000]};
+$('place').innerHTML='<option value="" hidden>Chosen point</option>'+Object.entries(SPOT).map(([k,s])=>`<option value="${k}">${s[0]}</option>`).join('');
+// the official names are of quarters, hamlets and fields: the towns are added here, for orientation (not counted as part of the layer)
+const TOWNS=[['Genève',6.146,46.204],['Nyon',6.239,46.383],['Rolle',6.338,46.459],['Morges',6.498,46.509],['Renens',6.588,46.537],['Lausanne',6.632,46.520],['Cully',6.730,46.489],['Vevey',6.843,46.460],['Montreux',6.911,46.433],['Villeneuve',6.927,46.399],['Thonon-les-Bains',6.480,46.371],['Évian-les-Bains',6.590,46.401],['Vouvry',6.889,46.337],['Monthey',6.947,46.255],['Aigle',6.970,46.318],['Bex',7.010,46.250],['Saint-Maurice',7.003,46.218],['Martigny',7.073,46.103],['Sion',7.360,46.233],['Gruyères',7.082,46.584],['Delémont',7.344,47.365]].map(([t,a,b])=>{const[x,z]=P(a,b);return{t,x,z,m:1,w:1e6}});
+let title='';
+function go(x,z,size,name){title=name;say(name+', '+size/1000+' km across');$('size').value=size;cut(x,z,size);const e=Math.max(1,Math.min(6,(size<=8000?1.2:size<=16000?1.5:size<=32000?2:size<=64000?2.8:4)));uEx.value=e;$('ex').value=e*10;show();grid();look('v3',true);refresh()}
+const spot=k=>{const s=SPOT[k];$('place').value=k;go(...P(s[1],s[2]),s[3],s[0])};
+$('place').onchange=e=>spot(e.target.value);$('size').onchange=e=>go(W.cx,W.cz,+e.target.value,title);
+$('find').onchange=e=>{const v=e.target.value.trim().toLowerCase();if(!v||!ready)return;const all=TOWNS.concat(F.names),n=all.find(n=>n.t.toLowerCase()===v)||all.filter(n=>n.t.toLowerCase().includes(v)).sort((a,b)=>(b.m?1:0)-(a.m?1:0)||a.t.length-b.t.length)[0];
+  if(!n){say('No place called “'+e.target.value+'” on the map');return}$('place').value='';go(n.x,n.z,Math.min(W.S,8000),n.t);e.target.blur()};
+const show=()=>{$('gapv').textContent=gapTo?Math.round(gapTo*100)+'%':'Together';$('exv').textContent='× '+uEx.value.toFixed(1)};
+$('gap').oninput=e=>{gapTo=e.target.value/100;show();wake()};$('ex').oninput=e=>{uEx.value=e.target.value/10;show();wake()};
+$('allon').onclick=()=>{only=null;for(const k of KEYS){LAYER[k].on=true;$('on-'+k).checked=true}refresh()};
+$('alloff').onclick=()=>{only=null;for(const k of KEYS){LAYER[k].on=k==='terrain';$('on-'+k).checked=k==='terrain'}refresh()};
+let fly=null;function look(v,now){const h=stack(),y0=W.k*W.lo*uEx.value-3,y1=Math.max(W.k*W.hi*uEx.value*(gapTo?.7:1),h+4),t=new THREE.Vector3(0,(y0+y1)/2+(y1-y0)*.03,0),p=new THREE.Vector3(...(v==='vt'?[0,1,.001]:v==='vs'?[0,.06,1]:[-.5,.55,.86])).normalize();
+  const f=p.clone().negate(),r=f.clone().cross(new THREE.Vector3(0,1,0)).normalize(),u=r.clone().cross(f),ty=Math.tan(cam.fov*Math.PI/360),tx=ty*cam.aspect;let d=0;   // far enough for every corner, with room for the title and the layer names
+  for(const x of[-50,50])for(const y of[y0,y1])for(const z of[-50,50]){const c=new THREE.Vector3(x,y-t.y,z),b=c.dot(f);d=Math.max(d,Math.abs(c.dot(r))/(tx*.86)-b,Math.abs(c.dot(u))/(ty*.78)-b)}
+  const q=p.multiplyScalar(d).add(t);if(now||still){cam.position.copy(q);ctl.target.copy(t);ctl.update()}else fly={a:cam.position.clone(),b:q,c:ctl.target.clone(),d:t,s:performance.now()};wake()}
+for(const v of['v3','vt','vs'])$(v).onclick=()=>look(v);ctl.addEventListener('start',()=>{fly=null});
+
+// ---------- drawing ----------
+const GAP=17,flat=()=>1-.62*Math.min(1,gapNow/.4),live=()=>KEYS.filter(k=>LAYER[k].g&&LAYER[k].g.visible&&LAYER[k].n);
+const stack=()=>gapTo*GAP*Math.max(0,(only?2:KEYS.filter(k=>LAYER[k].on&&LAYER[k].n!==0).length)-1);
+const POOL={n:[],l:{}},V=new THREE.Vector3(),tag=(c)=>{const d=document.createElement('div');d.className=c;$('tags').append(d);return d};
+function toScreen(x,y,z){V.set(x,y,z).project(cam);return V.z>1?null:[(V.x+1)/2*R.domElement.clientWidth,(1-V.y)/2*R.domElement.clientHeight]}
+function tags(){const w=R.domElement.clientWidth,h=R.domElement.clientHeight;
+  // a name beside every lifted sheet, at the corner of the block furthest left on the screen
+  const L=live(),lift=gapNow>.12;let c=[-50,50],b=1e9;for(const q of[[-50,-50],[-50,50],[50,-50],[50,50]]){const s=toScreen(q[0],0,q[1]);if(s&&s[0]<b){b=s[0];c=q}}let last=1e9;const gap=w<500?19:24,top=w<500?62:78,all=[];
+  for(const k of KEYS){const d=POOL.l[k]||(POOL.l[k]=tag('l')),i=L.indexOf(k);if(!lift||i<0){d.style.display='none';continue}
+    if(!d.textContent){d.textContent=LAYER[k].t;d.style.borderColor=LAYER[k].c}const g=LAYER[k].g,s=toScreen(c[0],g.position.y+hAt(W.cx+c[0]/W.k*.998,W.cz+c[1]/W.k*.998)*W.k*g.scale.y,c[1]);
+    if(!s){d.style.display='none';continue}d.style.display='';const W1=d.offsetWidth,y=Math.min(s[1]-22,last-gap);last=y;all.push([d,Math.max(8,s[0]-W1),y])}
+  for(let i=all.length-1,t=top;i>=0;i--){const q=all[i];q[2]=Math.max(q[2],t);t=q[2]+gap;q[0].style.transform=`translate(${q[1]}px,${q[2]}px)`}
+  const on=LAYER.names.g&&LAYER.names.g.visible,used=[],max=w<500?18:46;let n=0;
+  if(on)for(const q of NAMES){if(n>=max)break;const s=toScreen(X(q.x),LAYER.names.y+hAt(q.x,q.z)*W.k*LAYER.names.g.scale.y+.6,Z(q.z));if(!s||s[0]<10||s[1]<70||s[0]>w-60||s[1]>h-30)continue;const e=q.t.length*(q.m?4.6:3.9)+5;
+    if(lift&&s[0]-e<all.reduce((m,q)=>Math.abs(q[2]+9-s[1])<20?Math.max(m,q[1]+q[0].offsetWidth):m,0))continue;if(used.some(u=>Math.abs(u[0]-s[0])<u[2]+e&&Math.abs(u[1]-s[1])<18))continue;used.push([s[0],s[1],e]);const d=POOL.n[n]||(POOL.n[n]=tag('n'));n++;if(d.textContent!==q.t)d.textContent=q.t;d.className=q.m?'n m':'n';d.style.display='';d.style.transform=`translate(${s[0]}px,${s[1]}px) translate(-50%,-50%)`}
+  for(let i=n;i<POOL.n.length;i++)POOL.n[i].style.display='none'}
+function size(){const v=$('view'),w=v.clientWidth,h=v.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();uRes.value.set(w/2,h/2);wake()}
+const ro=new ResizeObserver(size);ro.observe($('view'));
+function frame(){requestAnimationFrame(frame);if(!ready)return;
+  if(fly){let t=Math.min(1,(performance.now()-fly.s)/700);t=t*t*(3-2*t);cam.position.lerpVectors(fly.a,fly.b,t);ctl.target.lerpVectors(fly.c,fly.d,t);if(t>=1)fly=null;dirty=true}
+  ctl.update();const now=performance.now(),e=still?1:1-Math.exp(-(now-(frame.t||now-16))/90);frame.t=now;if(Math.abs(gapNow-gapTo)>.0005){gapNow+=(gapTo-gapNow)*e;if(Math.abs(gapNow-gapTo)<=.0005)gapNow=gapTo;hideTwins();dirty=true}
+  let i=0;for(const k of KEYS){const L=LAYER[k];if(!L.g||!L.g.visible||!L.n)continue;const y=i++*GAP*gapNow;if(Math.abs(L.y-y)>.004){L.y+=(y-L.y)*e;dirty=true}else L.y=y;L.g.position.y=L.y;L.g.scale.y=uEx.value*(k==='terrain'?1:flat());if(L.rim)L.rim.visible=gapNow>.05}
+  if(!dirty)return;dirty=false;R.render(S,cam);tags()}
+
+// ---------- the ground under the pointer ----------
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+function under(ev){const r=R.domElement.getBoundingClientRect();ndc.set((ev.clientX-r.left)/r.width*2-1,1-(ev.clientY-r.top)/r.height*2);ray.setFromCamera(ndc,cam);const o=ray.ray.origin,d=ray.ray.direction,f=t=>{const x=o.x+d.x*t,z=o.z+d.z*t;return Math.abs(x)>50||Math.abs(z)>50?null:o.y+d.y*t-hAt(W.cx+x/W.k,W.cz+z/W.k)*W.k*uEx.value};
+  const far=o.length()+120;let a=null;for(let t=0;t<far;t+=.4){const v=f(t);if(v!==null&&v<=0&&a!==null){let lo=t-.4,hi=t;for(let i=0;i<12;i++){const m=(lo+hi)/2;f(m)>0?lo=m:hi=m}return[W.cx+(o.x+d.x*hi)/W.k,W.cz+(o.z+d.z*hi)/W.k]}a=v}return null}
+let lastMove=0;R.domElement.addEventListener('pointermove',ev=>{if(!ready||ev.buttons||performance.now()-lastMove<60)return;lastMove=performance.now();const p=under(ev);
+  $('at').textContent=p?`${Math.round(hAt(...p)+LAKE).toLocaleString('en-GB')} m above sea level · ${(LAT0-p[1]/KZ).toFixed(4)}° N, ${(LON0+p[0]/KX).toFixed(4)}° E`:''});
+R.domElement.addEventListener('dblclick',ev=>{const p=ready&&under(ev);if(!p)return;let b=null,bd=1e18;for(const n of F.names){const d=(n.x-p[0])**2+(n.z-p[1])**2;if(d<bd){bd=d;b=n}}$('place').value='';go(p[0],p[1],W.S,bd<4e6?'Near '+b.t:'Chosen point')});
+
+// ---------- start ----------
+(async()=>{try{
+  size();const small=Promise.all([maybe('data/ortho.json',{}),maybe('data/realistic.json',{}),maybe('data/tracks.json',[]),json('geo.json')]);small.catch(()=>{});await loadGrids();[ORTHO,REAL,TRACKS,GEO]=await small;
+  F=await json('features.json',n=>say(`Map features, ${(n/1e6).toFixed(0)} MB`));say('Sorting the layers…');await new Promise(r=>setTimeout(r,30));
+  for(const k of['roads','rails','buildings','rivers','lakes','runways','forests','names'])F[k]=F[k]||[];
+  for(const b of F.buildings){const k=Math.floor(b.p[0]/400)+','+Math.floor(b.p[1]/400);DENSE.set(k,(DENSE.get(k)||0)+1)}
+  GEO.lake=GEO.lake.map(v=>v*20);const inR=(x,z)=>(F.replace||[]).some(b=>x>b[0]&&x<b[2]&&z>b[1]&&z<b[3]);   // geo.json is kept at 1:20; surveyed areas replace its small roads
+  ROADS=GEO.roads.map(r=>({c:r.c,p:r.p.map(v=>v*20)})).filter(r=>{if(r.c<2)return true;let k=0;for(let i=0;i<r.p.length;i+=2)if(inR(r.p[i],r.p[i+1]))k++;return k<r.p.length/4}).concat(F.roads);
+  for(const t of TRACKS){t.p=[];t.x.forEach((x,i)=>t.p.push(x,t.z[i]));t.Y=t.y}
+  const all=document.createDocumentFragment(),had=new Set();for(const n of TOWNS.concat(F.names))if(n.m&&!had.has(n.t)){had.add(n.t);const o=document.createElement('option');o.value=n.t;all.append(o)}$('all').append(all);
+  $('cred').textContent=Object.values(REAL).map(a=>a.credits||'').filter(Boolean).join(' ');
+  ready=true;spot('montreux');frame();window.__L={LAYER,get W(){return W},cam,ctl,R,spot,go,look,P,S,busy:()=>busy,wake}
+}catch(e){console.error(e);say(/404/.test(e.message)?'A map file is missing: '+e.message.split(' ')[0]+'. Open this page from the game’s folder, through its web address.':'The map could not be opened: '+e.message)}})();
+}
+</script>
+</body>
+</html>
